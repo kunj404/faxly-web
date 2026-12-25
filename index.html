@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Faxly · Send and receive faxes online</title>
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171717'/%3E%3Ctext x='32' y='42' font-family='monospace' font-size='28' fill='%23fff' text-anchor='middle'%3EF%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<!-- TODO · web flow parity with iOS (owner, 2026-12-25). Tick items here as they land.
+  [x] Picked images become real fax pages (grayscale, downscaled)       js/screens.js filesToPages/faxifyToPage
+  [x] PDF import renders its real pages (pdf.js, loaded on demand)      js/screens.js pdfToPages/loadPdfJs
+  [x] Crop tool with draggable corners on any page                      js/screens.js openCrop
+  [x] Signature: draw, then stamp onto the page                         js/screens.js openSign
+  [x] Page reorder by dragging thumbs in the grid                       js/screens.js stepUpload thumbDrag
+  [x] Sending animation: each page feeds into the machine, sheet ejects js/screens.js faxMachine.feedCycle + Transmit
+-->
+</head>
+<body>
+<div id="app" class="app" aria-live="polite"></div>
+<div id="sheets"></div>
+<div id="toasts"></div>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
