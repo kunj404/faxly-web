@@ -138,6 +138,14 @@
 
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
+  // WAITING beat before a send concludes. Default 7.6 s; open the page with
+  // ?wait=60 (seconds) to hold it longer, so the "Still sending / Close" leave
+  // affordance can actually be exercised (web twin of iOS -dummyDeliverAfter).
+  const CONFIRM_WAIT = (() => {
+    const s = Number(new URLSearchParams(location.search).get("wait"));
+    return s > 0 ? s * 1000 : 7600;
+  })();
+
   // ---------- Job engine: queued -> prepared -> sending(page x/y) -> delivered/failed ----------
   function failureFor(e164, pages) {
     if (pages >= 40) return "size";
@@ -170,7 +178,7 @@
       await step(1800, { stage: "confirming" });
       // A long WAITING beat (iOS holds it too): the sonar pings get room, and the
       // "Still sending" leave affordance appears at 6 s before the conclusion.
-      await wait(7600);
+      await wait(CONFIRM_WAIT);
     }
     job.stage = fail ? "failed" : "delivered";
     job.failure = fail || undefined;

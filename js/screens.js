@@ -10,11 +10,15 @@
 
   // ================================================================ chrome
   function brand() {
-    return h("a", { class: "brand", href: "#/" }, h("span", { class: "mark" }, icon("send", 19)), "faxly");
+    // The mark is the real iOS app icon, not a stand-in glyph: one brand
+    // across the website, the App Store and the home screen.
+    return h("a", { class: "brand", href: "#/" },
+      h("span", { class: "mark" }, h("img", { src: "img/app-icon-72.png", alt: "" })), "Fax");
   }
 
   function topbar(active) {
-    const unread = API.unreadCount();
+    // Unread counts exist only once subscribed: unpaid users have no real inbox (iOS parity).
+    const unread = paid() ? API.unreadCount() : 0;
     const s = API.state();
     const link = (href, label, key, badge) =>
       h("a", { href, class: active === key ? "on" : "" }, label,
@@ -45,13 +49,16 @@
   }
 
   function menuSheet() {
-    const item = (href, name, ic) =>
+    const item = (href, name, ic, badge) =>
       h("a", { class: "row", href, style: "text-decoration:none", onclick: () => sheet.close() },
-        icon(ic, 22, "muted"), h("span", { class: "headline" }, name), h("span", { class: "grow" }), icon("chev-r", 18, "chev"));
+        icon(ic, 22, "muted"), h("span", { class: "headline" }, name),
+        badge ? h("span", { class: "mini-badge", style: "margin-left:8px" }, badge) : null,
+        h("span", { class: "grow" }), icon("chev-r", 18, "chev"));
+    const unread = paid() ? API.unreadCount() : 0;
     const sheet = openSheet(h("div", null,
       h("div", { class: "sheet-head" }, h("span", { class: "title" }, "Menu")),
       item("#/send", "Send a fax", "send"),
-      item("#/inbox", "Inbox", "inbox"),
+      item("#/inbox", "Inbox", "inbox", unread || null),
       item("#/sent", "Sent", "arrow-out"),
       item("#/contacts", "Contacts", "contacts"),
       item("#/pricing", "Pricing", "zap"),
@@ -73,8 +80,7 @@
           brand(),
           h("p", { class: "subhead muted", style: "max-width:300px;margin-top:12px" },
             "Send and receive faxes from your browser. Encrypted in transit and at rest."),
-          h("a", { class: "appstore-link", href: IOS_LINKS.appStore, target: "_blank", rel: "noopener" },
-            icon("phone", 16), "Get the iPhone app")),
+          appStoreBadge()),
         h("div", null,
           h("div", { class: "eyebrow", style: "margin-bottom:8px" }, "Product"),
           h("a", { href: "#/send" }, "Send a fax"),
@@ -86,7 +92,53 @@
           h("a", { href: IOS_LINKS.help, target: "_blank", rel: "noopener" }, "Help & Support"),
           h("a", { href: IOS_LINKS.terms, target: "_blank", rel: "noopener" }, "Terms of Service"),
           h("a", { href: IOS_LINKS.privacy, target: "_blank", rel: "noopener" }, "Privacy Policy")),
-        h("div", { class: "caption faint", style: "align-self:flex-end" }, "© 2026 Faxly. Demo build.")));
+        h("div", { class: "caption faint", style: "align-self:flex-end" }, "© 2026 Fax. Demo build.")));
+  }
+
+  // One FAQ accordion row: native <details>, house chrome (Home and Pricing).
+  function faqItem(q, a) {
+    return h("details", { class: "faq" },
+      h("summary", null, q, icon("chev-r", 18, "chev")),
+      h("p", null, a));
+  }
+
+  // Apple's own badge artwork (toolbox.marketingtools.apple.com), the standard
+  // download UI across the web; the gray border is part of the art, never redrawn.
+  function appStoreBadge() {
+    return h("a", { class: "appstore-badge", href: IOS_LINKS.appStore, target: "_blank", rel: "noopener" },
+      h("img", { src: "img/appstore-badge.svg", alt: "Download on the App Store", width: "150", height: "50" }));
+  }
+
+  // ---------------- iOS unpaid-state twins ----------------
+  // SpotlightCard (Components.swift): the whole card is the button, bolt-led CTA inside.
+  function upsell(eyebrow, title, message, cta) {
+    return h("a", { class: "spotlight upsell", href: "#/pricing" },
+      h("div", { class: "eyebrow" }, eyebrow),
+      h("h2", { class: "display-m", style: "margin-top:10px" }, title),
+      h("p", { class: "body-text", style: "margin-top:8px;max-width:560px" }, message),
+      h("span", { class: "btn btn-ondark", style: "margin-top:18px" }, icon("zap", 18), cta || "Subscribe"));
+  }
+
+  // PreviewFaxRow + DemoChip (FaxComponents.swift): dimmed teaser, never interactive.
+  function previewFaxRow(number, pgs) {
+    return h("div", { class: "preview-row", "aria-hidden": "true" },
+      h("span", { class: "bubble round in" }, icon("arrow-in", 20)),
+      h("span", { class: "grow" },
+        h("div", { class: "flex gap10" },
+          h("span", { class: "headline mono" }, number),
+          h("span", { class: "demo-chip" }, "DEMO"),
+          h("span", { class: "grow" }),
+          h("span", { class: "meta mono faint" }, "now")),
+        h("div", { class: "flex gap10", style: "margin-top:5px" },
+          h("span", { class: "status-pill ok" }, "Received"),
+          h("span", { class: "meta muted" }, pages(pgs)))));
+  }
+
+  // IncludedBenefitsBanner (PaywallComponents.swift).
+  function benefitsCard() {
+    return h("div", { class: "card card-pad" },
+      h("div", { class: "eyebrow mono-eyebrow", style: "margin-bottom:8px" }, "WHAT'S INCLUDED"),
+      ...FEATURES.map(f => h("div", { class: "checkline" }, h("span", { class: "ck" }, icon("check", 16)), f)));
   }
 
   function page(active, ...body) {
@@ -132,22 +184,23 @@
     // The rest of the job waits behind the active sheet (iOS feeder stack).
     const ghost2 = h("div", { class: "fxm-ghost g2 fxm-hide" });
     const ghost1 = h("div", { class: "fxm-ghost g1 fxm-hide" });
-    const outPage = h("div", { class: "fxm-outpage fxm-hide" });
+    // The body's shadow lives INSIDE each sheet (iOS outLayer overlay): it tilts,
+    // splays and clips with the paper, and the eject keyframes counter-slide it
+    // so it stays pinned at the slot while the paper moves underneath.
+    const sheetShade = () => h("div", { class: "shade" });
+    const outPage = h("div", { class: "fxm-outpage fxm-hide" }, sheetShade());
     // The landed pile: stays put under the next emerging sheet, so the tray is
     // never empty mid-send (iOS keeps every landed page in the out ZStack).
-    const outBase = h("div", { class: "fxm-outpage base fxm-hide" });
-    // The machine body's shadow falls ON the emerging sheet (iOS pins a dark
-    // gradient at the slot while the paper slides under it).
-    const outShade = h("div", { class: "fxm-outshade fxm-hide" });
+    const outBase = h("div", { class: "fxm-outpage base fxm-hide" }, sheetShade());
     let outHasSheet = false;
     const glowIn = h("div", { class: "fxm-glow gin" });
     const glowOut = h("div", { class: "fxm-glow gout" });
     const flash = h("div", { class: "fxm-keyflash", style: "opacity:0;left:0;top:0" });
     const el = h("div", { class: "fxm" },
-      h("img", { class: "art", src: "img/fx_machine_full.png", alt: "Faxly fax machine", draggable: "false" }),
+      h("img", { class: "art", src: "img/fx_machine_full.png", alt: "Fax machine", draggable: "false" }),
       h("div", { class: "fxm-feedclip" }, ghost2, ghost1, feedPage),
       glowOut,
-      h("div", { class: "fxm-outclip" }, outBase, outPage, outShade),
+      h("div", { class: "fxm-outclip" }, outBase, outPage),
       glowIn, lcd, d1, d2, d3, startEl, flash);
 
     function set(o) {
@@ -178,7 +231,6 @@
       if (o.feed !== undefined) feedPage.classList.toggle("fxm-hide", !o.feed);
       if (o.out !== undefined) {
         outPage.classList.toggle("fxm-hide", !o.out);
-        outShade.classList.toggle("fxm-hide", !o.out);
         if (!o.out) { outBase.classList.add("fxm-hide"); outHasSheet = false; }
       }
       if (o.stack !== undefined) {
@@ -257,7 +309,7 @@
       }
       if (imgUrl) {
         outPage.innerHTML = "";
-        outPage.append(h("img", { src: imgUrl, alt: "", draggable: "false" }));
+        outPage.append(h("img", { src: imgUrl, alt: "", draggable: "false" }), sheetShade());
       }
       outHasSheet = true;
       outPage.classList.remove("fxm-hide");
@@ -359,21 +411,27 @@
           h("span", null, icon("doc", 20), "PDF, Word, Excel and photos"),
           h("span", null, icon("zap", 20), "Delivery confirmation in minutes"),
           h("span", null, icon("phone-in", 20), "A real number that receives 24/7"))),
+      h("div", { class: "marquee", "aria-hidden": "true" },
+        h("div", { class: "track" },
+          // Two identical halves: the keyframe slides -50% for a seamless loop.
+          ...[0, 1].flatMap(() =>
+            ["SEND A FAX", "GET YOUR NUMBER", "SIGN ONLINE", "DELIVERY RECEIPTS", "NO HARDWARE", "NO PHONE LINE"]
+              .map(t => h("span", null, `${t} ·`))))),
       h("section", { class: "section" },
         h("div", { class: "container" },
           h("div", { class: "section-head" },
             h("h2", { class: "display-l" }, "Everything a fax machine does. Nothing it smells like."),
-            h("p", null, "Faxly covers both directions: send one-off faxes right away, and keep a dedicated line for everything that comes back.")),
+            h("p", null, "Fax covers both directions: send one-off faxes right away, and keep a dedicated line for everything that comes back.")),
           h("div", { class: "feature-grid" },
-            h("div", { class: "card" },
+            h("div", { class: "card", "data-reveal": "" },
               h("span", { class: "bubble", style: "background:var(--success-soft);color:var(--success)" }, icon("arrow-out", 22)),
               h("h3", null, "Send in three steps"),
               h("p", null, "Upload the document, type the number, press send. Watch every page go through live, with a delivery receipt at the end.")),
-            h("div", { class: "card" },
+            h("div", { class: "card", "data-reveal": "", style: "--reveal-delay:.08s" },
               h("span", { class: "bubble", style: "background:var(--warning-soft);color:var(--warning)" }, icon("phone-in", 22)),
               h("h3", null, "Receive on your own number"),
               h("p", null, "Pick a number in the city you like. Incoming faxes land in your inbox as clean PDFs, with an unread badge so nothing slips.")),
-            h("div", { class: "card" },
+            h("div", { class: "card", "data-reveal": "", style: "--reveal-delay:.16s" },
               h("span", { class: "bubble", style: "background:var(--accent-soft)" }, icon("sign", 22)),
               h("h3", null, "Sign and fix before sending"),
               h("p", null, "Add a cover page, crop a crooked scan, and draw your signature right on the page. No printer round-trips.")))),
@@ -383,7 +441,7 @@
           h("div", { class: "section-head" },
             h("h2", { class: "display-l" }, "How sending works"),
             h("p", null, "The whole flow takes about a minute.")),
-          h("div", { class: "card" },
+          h("div", { class: "card", "data-reveal": "" },
             ...[["1", "Upload your document", "Drop in a PDF, Word file or photos. We flatten everything to crisp fax pages."],
               ["2", "Enter the fax number", "Type it or pick a saved contact. Add an optional cover page note."],
               ["3", "Press send and watch", "Pages stream one by one. You get a confirmation the other machine answered."],
@@ -397,7 +455,7 @@
             h("a", { class: "btn btn-primary btn-big", href: "#/send" }, "Start a fax")))),
       h("section", { class: "section", style: "padding-top:20px" },
         h("div", { class: "container" },
-          h("div", { class: "spotlight", style: "padding:46px;display:flex;gap:40px;align-items:center;flex-wrap:wrap" },
+          h("div", { class: "spotlight", "data-reveal": "", style: "padding:46px;display:flex;gap:40px;align-items:center;flex-wrap:wrap" },
             h("div", { style: "flex:1;min-width:280px" },
               h("div", { class: "eyebrow" }, "YOUR NUMBER"),
               h("h2", { class: "display-m", style: "margin-top:10px" }, s.number ? "Your line is set up." : "Faxes find you."),
@@ -418,6 +476,51 @@
                 h("span", null,
                   h("div", { class: "headline", style: "color:#fff" }, fmtPhone("+16505550164")),
                   h("div", { class: "meta", style: "color:rgba(255,255,255,.6)" }, "Received · 5 pages · 1h ago"))))))),
+      h("section", { class: "section", style: "padding-top:20px" },
+        h("div", { class: "container" },
+          h("div", { class: "section-head" },
+            h("h2", { class: "display-l" }, "Built like a vault, not a copier."),
+            h("p", null, "Faxing survives in medicine and law because it is point to point. We keep that promise on the web.")),
+          h("div", { class: "trust-grid" },
+            ...[["seal", "Encrypted in transit", "Every page travels over an encrypted connection from your browser to the far machine."],
+              ["hand", "Encrypted at rest", "Stored faxes stay encrypted until you open them. Delete one and it is gone."],
+              ["check", "Delivery receipts", "A timestamped receipt records the moment the receiving machine answered."],
+              ["book", "HIPAA-friendly workflow", "Point-to-point delivery with an audit trail: the reason regulated teams still fax."],
+            ].map(([ic, t, sub], i) => h("div", { class: "card", "data-reveal": "", style: `--reveal-delay:${i * 0.07}s` },
+              h("span", { class: "bubble" }, icon(ic, 22)),
+              h("h3", null, t),
+              h("p", null, sub)))))),
+      h("section", { class: "section", style: "padding-top:20px" },
+        h("div", { class: "container narrow", "data-reveal": "", style: "text-align:center" },
+          h("div", { class: "eyebrow mono-eyebrow" }, "PRICING"),
+          h("h2", { class: "display-l", style: "margin-top:12px" }, "One product. Three billing speeds."),
+          h("p", { class: "subhead muted", style: "margin-top:10px" },
+            `From ${API.PLANS.find(p => p.id === "weekly").price} a week. No setup fee, no per-page fees, cancel anytime.`),
+          h("a", { class: "btn btn-primary btn-big", style: "margin-top:24px", href: "#/pricing" }, "See pricing"))),
+      h("section", { class: "section", style: "padding-top:20px" },
+        h("div", { class: "container narrow" },
+          h("div", { class: "section-head" },
+            h("h2", { class: "display-l" }, "Questions, answered.")),
+          h("div", { class: "card faq-card", "data-reveal": "" },
+            faqItem("Can I really send a fax from my browser?",
+              "Yes. Upload a PDF, Word file or photos, type the number and press send. The pages transmit over a real fax line and you watch them go through live."),
+            faqItem("Is online faxing secure?",
+              "Faxes are encrypted in transit and at rest, and every delivery gets a timestamped receipt. Faxing stays point to point: there is no inbox sitting in the middle."),
+            faqItem("Do I need a phone line or any hardware?",
+              "No. The dialing, handshake and busy-line retries all happen on our side. Your browser is the whole machine."),
+            faqItem("How do I receive faxes?",
+              "Subscribe to claim your own number. Anything sent to it lands in your inbox as a clean PDF, and your iPhone gets a push the second it arrives."),
+            faqItem("Does it work with the iPhone app?",
+              "Yes. The web and the iPhone app share one account: your number, inbox and sent faxes stay in sync, so a fax started on one is waiting on the other.")))),
+      h("section", { class: "section", style: "padding-top:20px" },
+        h("div", { class: "container narrow" },
+          h("div", { class: "card app-dl", "data-reveal": "" },
+            h("img", { class: "app-dl-icon", src: "img/app-icon-192.png", alt: "Fax app icon" }),
+            h("div", { class: "eyebrow mono-eyebrow", style: "margin-top:20px" }, "IPHONE APP"),
+            h("h2", { class: "display-m", style: "margin-top:12px" }, "Take Fax with you."),
+            h("p", { class: "subhead muted", style: "margin-top:10px;max-width:460px;margin-left:auto;margin-right:auto" },
+              "The same account in your pocket: your number, inbox and sent faxes stay in sync. Send from Files, Photos or a scan, and a push tells you the second a fax arrives."),
+            appStoreBadge()))),
       footer());
   }
 
@@ -1166,7 +1269,7 @@
       w.sent = true;
       if (window.FX) FX.start();   // the click is the gesture the autoplay policy wants
       const images = w.pages.map(p => p.img);
-      if (w.coverOn) images.unshift(coverImage(w.cover, fmtPhone(e164), s.number ? fmtPhone(s.number.e164) : "Faxly shared line").img);
+      if (w.coverOn) images.unshift(coverImage(w.cover, fmtPhone(e164), s.number ? fmtPhone(s.number.e164) : "Fax shared line").img);
       const job = API.sendFax({ to: e164, pages: total, cover: w.coverOn ? w.cover : null, images });
       App.memory.wizard = null;
       App.memory.freshTransmit = job.id;   // first viewing: no replay stage strip
@@ -1177,18 +1280,24 @@
       h("span", { class: `headline ${mono ? "mono" : ""}`, style: mono ? "font-weight:500" : "" }, v));
     return h("div", null,
       h("div", { class: "container tight", style: "padding-top:34px" },
+        // iOS ComposeView: unpaid compose stays editable, but sending needs the subscription
+        // (senderReady). The locked card leads to pricing; the draft survives in App.memory.
+        !paid() ? h("div", { style: "margin-bottom:20px" },
+          upsell("LOCKED", "Subscribe to send",
+            "Get your fax number to send this fax. Your draft stays right here.")) : null,
         h("div", { class: "card" },
           h("div", { class: "row" }, h("span", { class: "card-title" }, "Review your fax")),
           line("To", fmtPhone(e164), true),
-          line("From", s.number ? fmtPhone(s.number.e164) : "Faxly shared line", !!s.number),
+          // iOS compose shows the From line only once a number exists (fromNumber is nil unpaid).
+          s.number ? line("From", fmtPhone(s.number.e164), true) : null,
           line("Pages", `${pages(total)}${w.coverOn ? " · includes cover page" : ""}`),
           w.coverOn && w.cover ? h("div", { class: "row row-sep", style: "padding:16px 26px;align-items:flex-start" },
             h("span", { class: "subhead muted", style: "width:150px;flex:none" }, "Cover note"),
             h("span", { class: "subhead", style: "white-space:pre-wrap" }, w.cover)) : null),
-        h("div", { class: "card card-pad mt20", style: "background:var(--surface2);border-style:dashed" },
+        paid() ? h("div", { class: "card card-pad mt20", style: "background:var(--surface2);border-style:dashed" },
           h("div", { class: "eyebrow mono-eyebrow" }, "DEMO TIP"),
           h("p", { class: "subhead muted", style: "margin-top:8px" },
-            "Any number delivers. To see failure handling, send to a number ending 0178 (line busy), 0143 (not reachable), 0172 (daily limit), or send 40+ pages (too large).")),
+            "Any number delivers. To see failure handling, send to a number ending 0178 (line busy), 0143 (not reachable), 0172 (daily limit), or send 40+ pages (too large).")) : null,
         h("div", { class: "page-grid mt26" },
           // The cover is page 1 of the transmission, so it carries the "1" badge and
           // the document pages shift by one, exactly like the iOS compose grid.
@@ -1198,8 +1307,9 @@
             h("span", { class: "n" }, i + 1 + (w.coverOn ? 1 : 0)))),
           w.pages.length > 7 ? h("div", { class: "page-thumb add-tile" }, h("span", { class: "headline muted" }, `+${w.pages.length - 7}`)) : null)),
       wizardBar(
-        total ? `Sending ${pages(total)} to ${fmtPhone(e164)}` : "Add pages or turn on the cover page",
-        2, "Send fax", total > 0, sendNow));
+        !paid() ? "Subscribe to send this fax. Your draft stays right here."
+          : total ? `Sending ${pages(total)} to ${fmtPhone(e164)}` : "Add pages or turn on the cover page",
+        2, "Send fax", paid() && total > 0, sendNow));
   }
 
   // ================================================================ app pages (lists)
@@ -1240,6 +1350,20 @@
 
   // ================================================================ inbox / sent
   function Inbox() {
+    // iOS InboxView unpaidContent: upsell, a dimmed DEMO teaser, benefits. No real-looking
+    // records, no search, no menu until the user actually has a number that receives.
+    if (!paid()) {
+      return shell("inbox",
+        h("div", { class: "content-head" }, h("h1", { class: "page-title" }, "Inbox")),
+        upsell("GO UNLIMITED", "Your inbox is ready",
+          "Subscribe to get your own fax number. Anything sent to it lands right here."),
+        h("div", { class: "eyebrow mono-eyebrow", style: "margin:26px 0 10px" }, "WHAT YOUR INBOX WILL LOOK LIKE"),
+        h("div", { class: "card card-pad", style: "padding-top:8px;padding-bottom:8px" },
+          previewFaxRow("(415) 555-0134", 3),
+          previewFaxRow("(202) 555-0192", 6),
+          previewFaxRow("(213) 555-0144", 2)),
+        h("div", { class: "mt20" }, benefitsCard()));
+    }
     const all = API.records("inbound");
     const unread = API.unreadCount();
     let q = App.memory.inboxQuery || "";
@@ -1261,12 +1385,6 @@
     const search = h("div", { class: "search" }, icon("search", 19),
       h("input", { placeholder: "Search faxes", value: q, oninput: (e) => { q = App.memory.inboxQuery = e.target.value; render(); } }));
 
-    const banner = !paid() ? h("div", { class: "spotlight", style: "margin-bottom:22px" },
-      h("div", { class: "eyebrow" }, "YOUR INBOX IS READY"),
-      h("p", { class: "body-text", style: "margin-top:8px;max-width:560px" },
-        "These are sample faxes. Subscribe and pick your own number, and the real ones land here as PDFs."),
-      h("a", { class: "btn btn-ondark", style: "margin-top:16px", href: "#/pricing" }, "Get your number")) : null;
-
     const menu = h("button", {
       class: "icon-btn", "aria-label": "Inbox menu", onclick: () => {
         const sh = openSheet(h("div", null,
@@ -1277,7 +1395,6 @@
     }, icon("dots", 22));
 
     const el = shell("inbox",
-      banner,
       h("div", { class: "content-head" },
         h("h1", { class: "page-title" }, "Inbox"),
         search, menu),
@@ -1288,6 +1405,14 @@
   }
 
   function Sent() {
+    // iOS SentView unpaidContent: upsell + benefits, no record list before a subscription.
+    if (!paid()) {
+      return shell("sent",
+        h("div", { class: "content-head" }, h("h1", { class: "page-title" }, "Sent")),
+        upsell("GO UNLIMITED", "Send in under a minute",
+          "Pick a recipient, attach a document, hit send. We handle the encryption and the dial tone."),
+        h("div", { class: "mt20" }, benefitsCard()));
+    }
     const all = API.records("outbound");
     const failed = all.filter(r => r.status === "failed").length;
     const f = App.memory.sentFilter || "all";
@@ -1601,20 +1726,21 @@
           h("div", { class: "eyebrow mono-eyebrow", style: "color:var(--warning)" }, "YOUR NUMBER IS STILL YOURS"),
           h("div", { class: "number-panel" }, h("div", { class: "big" }, fmtPhone(s.number.e164))),
           h("p", { class: "subhead muted", style: "margin-top:8px" }, `Resubscribe to keep it. Expires in ${graceLeft(s)}.`)) : null,
-        h("div", { class: "plan-grid", style: "max-width:980px;margin:0 auto" },
-          ...API.PLANS.map(p => h("div", { class: `card plan-card ${p.best ? "best" : ""}` },
-            p.best ? h("span", { class: "flag" }, h("span", { class: "tag", style: "background:var(--accent);color:var(--on-accent)" }, "BEST VALUE")) : null,
-            h("div", { class: "card-title" }, p.name),
-            h("div", { class: "price" }, p.price),
-            h("div", { class: "per" }, `per ${p.per} · auto-renews until cancelled`),
-            h("button", { class: `btn ${p.best ? "btn-primary" : "btn-secondary"}`, onclick: () => startSubscribe(p.id) },
-              s.plan && s.plan.id === p.id ? "Current plan" : `Subscribe · ${p.cta}`)))),
+        planPicker(s),
         h("div", { class: "card card-pad", style: "max-width:560px;margin:34px auto 0" },
           h("div", { class: "card-title", style: "margin-bottom:10px" }, "Every plan includes"),
           ...FEATURES.map(f => h("div", { class: "checkline" }, h("span", { class: "ck" }, icon("check", 16)), f))),
-        h("p", { class: "subhead muted", style: "text-align:center;margin-top:26px" },
-          "No per-page fees. Cancel anytime in Settings."),
-        h("p", { class: "caption faint", style: "text-align:center;margin-top:10px" },
+        h("div", { class: "reassure" },
+          ...["No setup fee", "No per-page fees", "Cancel anytime"].map(t =>
+            h("span", { class: "checkline" }, h("span", { class: "ck" }, icon("check", 16)), t))),
+        h("div", { class: "card faq-card", style: "max-width:560px;margin:26px auto 0" },
+          faqItem("When am I billed?",
+            "Today, then automatically at the start of each period until you cancel. This demo checkout never charges a real card."),
+          faqItem("What happens to my number if I cancel?",
+            "It enters a short grace period and stays reserved for you. Resubscribe before the grace runs out and it is yours again."),
+          faqItem("Can I switch billing speeds?",
+            "Anytime. Pick another plan here and it replaces your current one at the next checkout.")),
+        h("p", { class: "caption faint", style: "text-align:center;margin-top:18px" },
           "Demo checkout, no real charge. Auto-renews until cancelled. Cancel anytime."),
         h("div", { class: "flex", style: "justify-content:space-between;max-width:560px;margin:22px auto 0" },
           h("a", { class: "subhead muted", href: IOS_LINKS.terms, target: "_blank", rel: "noopener" }, "Terms of Use"),
@@ -1624,6 +1750,48 @@
           }, "Restore"),
           h("a", { class: "subhead muted", href: IOS_LINKS.privacy, target: "_blank", rel: "noopener" }, "Privacy Policy"))),
       footer());
+  }
+
+  // iOS PlanPicker twin: the cards select (radio top-right, ink border like
+  // every web select-card) and one CTA below buys the selection. Yearly is
+  // pre-selected, exactly like the app's paywall.
+  function planPicker(s) {
+    let sel = "yearly";
+    const cards = {};
+    let cta;
+    const current = (id) => s.plan && s.plan.id === id;
+    const paint = () => {
+      API.PLANS.forEach(p => {
+        cards[p.id].classList.toggle("on", p.id === sel);
+        cards[p.id].querySelector(".radio").classList.toggle("on", p.id === sel);
+        cards[p.id].setAttribute("aria-pressed", p.id === sel);
+      });
+      cta.disabled = current(sel);
+      cta.textContent = current(sel) ? "Current plan" : `Subscribe · ${API.PLANS.find(p => p.id === sel).cta}`;
+    };
+    const grid = h("div", { class: "plan-grid", style: "max-width:980px;margin:0 auto" },
+      ...API.PLANS.map(p => {
+        const card = h("button", {
+          class: `card plan-card selectable ${p.best ? "best" : ""}`,
+          onclick: () => { sel = p.id; paint(); },
+        },
+          p.best ? h("span", { class: "flag" }, h("span", { class: "tag", style: "background:var(--accent);color:var(--on-accent)" }, "BEST VALUE")) : null,
+          h("span", { class: "radio" }, icon("check", 15)),
+          h("div", { class: "card-title" }, p.name),
+          h("div", { class: "price" }, p.price),
+          h("div", { class: "per" }, `per ${p.per} · auto-renews until cancelled`),
+          p.best ? h("div", { class: "save-tag" }, "Save 43% vs monthly") : null,
+          current(p.id) ? h("div", { class: "meta", style: "color:var(--success);font-weight:700;margin-top:6px" }, "Your current plan") : null);
+        cards[p.id] = card;
+        return card;
+      }));
+    cta = h("button", {
+      class: "btn btn-primary btn-big",
+      style: "display:flex;justify-content:center;margin:28px auto 0;min-width:300px",
+      onclick: () => startSubscribe(sel),
+    });
+    paint();
+    return h("div", null, grid, cta);
   }
 
   function graceLeft(s) {
@@ -1675,7 +1843,7 @@
         h("button", { class: "icon-btn", onclick: () => sheet.close(), "aria-label": "Close" }, icon("x", 20))),
       h("div", { class: "card card-pad", style: "background:var(--surface2)" },
         h("div", { class: "flex", style: "justify-content:space-between" },
-          h("span", { class: "headline" }, `Faxly ${plan.name}`),
+          h("span", { class: "headline" }, `Fax ${plan.name}`),
           h("span", { class: "headline mono" }, plan.price)),
         numberE164 ? h("div", { class: "flex mt10", style: "justify-content:space-between" },
           h("span", { class: "subhead muted" }, "Your new number"),
@@ -1763,7 +1931,7 @@
           h("div", { class: "row" },
             icon("zap", 22, "muted"),
             h("span", { class: "grow" },
-              h("div", { class: "headline" }, s.plan ? `Faxly ${s.plan.id}` : "No subscription"),
+              h("div", { class: "headline" }, s.plan ? `Fax ${s.plan.id}` : "No subscription"),
               h("div", { class: "meta muted" }, s.plan ? "Active · renews automatically" : "Subscribe to activate your number")),
             h("a", { class: "chip", href: "#/pricing", style: "text-decoration:none" }, s.plan ? "Manage" : "See plans")),
           s.plan ? h("button", {
@@ -1772,6 +1940,27 @@
             },
           },
             icon("x", 22), h("span", { class: "headline grow", style: "text-align:left" }, "Cancel subscription (demo)")) : null),
+        h("div", { class: "eyebrow mono-eyebrow", style: "margin:30px 0 10px" }, "DEVICES"),
+        h("div", { class: "card" },
+          h("div", { class: "row" },
+            icon("tap", 22, "muted"),
+            h("span", { class: "grow" },
+              h("div", { class: "headline" }, "This browser"),
+              h("div", { class: "meta muted mono" }, `WEB · ${deviceShort()}`)),
+            h("span", { class: "chip" }, "This device")),
+          pref("linkedIphone") ? h("div", { class: "row row-sep" },
+            icon("phone", 22, "muted"),
+            h("span", { class: "grow" },
+              h("div", { class: "headline" }, "iPhone"),
+              h("div", { class: "meta muted" }, "Linked · faxes sync to your phone")),
+            h("button", {
+              class: "chip", style: "cursor:pointer",
+              onclick: () => { API.setPref("linkedIphone", null); toast("iPhone unlinked.", "x"); App.rerender(true); },
+            }, "Unlink")) : null,
+          !pref("linkedIphone") ? h("button", { class: "row row-sep", onclick: linkDeviceSheet },
+            icon("plus", 22, "muted"),
+            h("span", { class: "headline grow", style: "text-align:left" }, "Link your iPhone"),
+            icon("chev-r", 18, "chev")) : null),
         h("div", { class: "eyebrow mono-eyebrow", style: "margin:30px 0 10px" }, "GENERAL"),
         h("div", { class: "card" },
           h("button", { class: "row", onclick: shareApp },
@@ -1796,6 +1985,40 @@
           h("div", null, `DEVICE ${deviceShort()}`))));
   }
 
+  // Device-web sync, presented the way the category does it: one account across
+  // devices, joined by a short one-time code (the industry pattern; nobody QR-pairs).
+  // The demo simulates the handshake; the iOS side's "Link a device" screen is a
+  // planned counterpart, not shipped yet.
+  function linkDeviceSheet() {
+    const code = String(Math.floor(100000 + Math.random() * 900000)).replace(/(\d{3})(\d{3})/, "$1 $2");
+    const sheet = openSheet(h("div", null,
+      h("div", { class: "sheet-head" },
+        h("span", { class: "title" }, "Link your iPhone"),
+        h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => sheet.close() }, icon("x", 20))),
+      h("p", { class: "subhead muted" }, "Your number, inbox and sent faxes stay in sync across devices."),
+      h("div", { class: "link-code" }, code),
+      h("p", { class: "caption faint", style: "text-align:center;margin-top:8px" }, "Code expires in 10 minutes."),
+      h("div", { class: "card mt14", style: "background:var(--surface2)" },
+        ...[["1", "Get the Fax app", "Download it free from the App Store."],
+          ["2", "Open Settings in the app", "Scroll to Devices."],
+          ["3", "Tap Link a device", "Enter the code above and you're synced."],
+        ].map(([n, t, sub], i) => h("div", { class: `row ${i ? "row-sep" : ""}` },
+          h("span", { class: "step on", style: "flex:none" }, h("span", { class: "n" }, n)),
+          h("span", { class: "grow", style: "margin-left:6px" },
+            h("div", { class: "headline" }, t),
+            h("div", { class: "meta muted" }, sub))))),
+      h("button", {
+        class: "btn btn-primary btn-big", style: "width:100%;margin-top:18px",
+        onclick: () => {
+          API.setPref("linkedIphone", Date.now());
+          sheet.close();
+          toast("iPhone linked. Faxes now sync to your phone.", "seal");
+          App.rerender(true);
+        },
+      }, "I've entered the code"),
+      h("p", { class: "caption faint", style: "text-align:center;margin-top:12px" }, "Demo build: the link handshake is simulated.")));
+  }
+
   // Web twin of the iOS settings footer id: an 8-char id that is stable per browser.
   function deviceShort() {
     let d = null;
@@ -1809,7 +2032,7 @@
 
   function shareApp() {
     const url = location.origin + location.pathname;
-    if (navigator.share) { navigator.share({ title: "Faxly", url }).catch(() => {}); return; }
+    if (navigator.share) { navigator.share({ title: "Fax", url }).catch(() => {}); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast("Link copied", "share")).catch(() => toast(url, "share"));
     else toast(url, "share");
   }
@@ -1857,7 +2080,11 @@
     }
 
     // Reopened from the sending dock: pin the backend stage, like the iOS replay strip.
+    // The flag is CONSUMED here: only the push straight from the wizard is the fresh
+    // choreography; any later visit (Close, nav away, dock or sheet tap) is a replay,
+    // exactly like iOS, whose replayStatus is set on every pill reopen.
     const fresh = App.memory.freshTransmit === jobId;
+    App.memory.freshTransmit = null;
     const stageLabels = ["Queued", "Prepared", "Sending", "Delivered"].map(n => h("b", null, n));
     const stageEls = stageLabels.map(b => h("span", { class: "st" }, h("i"), b));
     const strip = h("div", { class: "t-stagestrip" + (fresh ? " hidden" : "") }, ...stageEls);
@@ -1907,6 +2134,9 @@
     const stillEl = h("div", { class: "t-still hidden", style: "white-space:pre-line" },
       "Still sending. You can close this screen.\nDelivery continues and Sent tracks it.");
     const closeBtn = h("button", { class: "btn btn-ondark hidden", onclick: () => { cleanup(); go("#/sent"); } }, "Close");
+    // On a reopen the way out is there from the first frame (iOS shows the leave
+    // control whenever replayStatus != nil); only the fresh run earns it at 6 s.
+    if (!fresh) closeBtn.classList.remove("hidden");
     // A real fax delivers in minutes, not the animation's seconds: 6 s into the
     // WAITING beat, offer the way out (iOS showLeave). The job keeps sending.
     let longWait = null;
@@ -2075,7 +2305,6 @@
 
     function finish() {
       cleanup();
-      App.memory.freshTransmit = null;
       if (job.recordId) go("#/fax/" + job.recordId);
       else go("#/sent");
     }
@@ -2139,9 +2368,12 @@
     const jobs = API.jobs();
     if (!jobs.length || location.hash.startsWith("#/transmit")) return null;
     const one = jobs.length === 1 ? jobs[0] : null;
+    // On the wizard the dock rides ABOVE the sticky bar, like the iOS pill
+    // above the tab bar; flat on the bar it covers the Next/Send buttons.
     return h("button", {
-      class: "fax-dock", "aria-label": "Sending status",
-      onclick: () => one ? go("#/transmit/" + one.id) : openActiveFaxes(jobs),
+      class: "fax-dock" + (location.hash.startsWith("#/send") ? " raised" : ""),
+      "aria-label": "Sending status",
+      onclick: () => one ? go("#/transmit/" + one.id) : openActiveFaxes(),
     },
       h("span", { class: "bubble" }, icon("send", 18)),
       h("span", { class: "grow", style: "text-align:left;min-width:0" },
@@ -2151,21 +2383,48 @@
           : "Tap to see all")),
       h("span", { class: "pill-spin" }, icon("spinner", 18, "muted")));
   }
-  function openActiveFaxes(jobs) {
-    const sheet = openSheet(h("div", null,
-      h("div", { class: "sheet-head" },
-        h("span", { class: "title" }, "Sending now"),
-        h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => sheet.close() }, icon("x", 20))),
-      h("div", { class: "card" },
-        ...jobs.map((j, i) => h("button", {
+  // iOS ActiveFaxesSheet twin: every in-flight send on its own four-step
+  // progression, rows live-update, a tapped row reopens that job's machine.
+  const JOB_RANK = { queued: 0, prepared: 1, sending: 2, confirming: 2 };
+  function openActiveFaxes() {
+    const body = h("div", { class: "card" });
+    const paint = () => {
+      // Newest first, like iOS activeJobs. The sheet never closes itself:
+      // when the last fax lands it shows the iOS "Nothing sending" empty
+      // state until Done or the backdrop dismisses it.
+      const jobs = API.jobs().reverse();
+      body.innerHTML = "";
+      if (!jobs.length) {
+        body.append(h("div", { class: "center-state", style: "padding:44px 24px" },
+          icon("send", 40, "faint"),
+          h("h2", { style: "font-size:22px" }, "Nothing sending"),
+          h("p", { style: "font-size:15.5px" }, "You're all caught up. Nothing is being sent right now.")));
+        return;
+      }
+      jobs.forEach((j, i) => {
+        const rank = JOB_RANK[j.stage] ?? 2;
+        body.append(h("button", {
           class: `row ${i ? "row-sep" : ""}`,
           onclick: () => { sheet.close(); go("#/transmit/" + j.id); },
         },
-          h("span", { class: "bubble" }, icon("send", 20)),
           h("span", { class: "grow" },
-            h("div", { class: "headline mono" }, fmtPhone(j.to)),
-            h("div", { class: "meta muted" }, j.stage === "sending" ? `Page ${j.page} of ${j.pages}` : STAGE_LABEL[j.stage] || "Sending")),
-          icon("chev-r", 18, "chev"))))));
+            h("div", { class: "flex", style: "justify-content:space-between;gap:10px" },
+              h("span", { class: "headline mono" }, fmtPhone(j.to)),
+              h("span", { class: "flex gap6" },
+                h("span", { class: "meta muted" }, j.stage === "sending" ? `Page ${j.page} of ${j.pages}` : STAGE_LABEL[j.stage] || "Sending"),
+                icon("chev-r", 16, "chev"))),
+            h("div", { class: "job-stages" },
+              ...["Queued", "Prepared", "Sending", "Delivered"].map((s, k) =>
+                h("span", { class: `js-st ${k <= rank ? "on" : ""}` }, h("i"), s))))));
+      });
+    };
+    const unsub = API.on((type) => { if (type === "job") paint(); });
+    const sheet = openSheet(h("div", null,
+      h("div", { class: "sheet-head" },
+        h("span", { class: "title" }, "Active faxes"),
+        h("button", { class: "icon-btn", "aria-label": "Done", onclick: () => sheet.close() }, icon("x", 20))),
+      body), { onClose: unsub });
+    paint();
   }
 
   window.Screens = { Home, SendWizard, Inbox, Sent, Contacts, ContactDetail, FaxDetail, Pricing, Settings, Transmit, Legal, statusPill };

@@ -75,7 +75,9 @@ body {
 }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 input, textarea, select { font: inherit; color: inherit; }
-input:focus-visible, textarea:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, button:focus-visible, select:focus-visible,
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.sheet:focus { outline: none; }
 input::placeholder, textarea::placeholder { color: var(--ink3); }
 a { color: inherit; }
 ::selection { background: rgba(74,222,179,.35); }
@@ -133,9 +135,11 @@ img { -webkit-user-drag: none; user-drag: none; }
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 26px; letter-spacing: -.02em; text-decoration: none; }
 .brand .mark {
-  width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: var(--on-accent);
-  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 10px; overflow: hidden; flex: none;
+  /* Hairline over the icon art, so its light edge never bleeds into the page. */
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
 }
+.brand .mark img { display: block; width: 100%; height: 100%; }
 .topnav { display: flex; align-items: center; gap: 4px; margin-left: 10px; }
 .topnav a {
   text-decoration: none; font-weight: 600; font-size: 15.5px; color: var(--ink2);
@@ -143,7 +147,7 @@ img { -webkit-user-drag: none; user-drag: none; }
 }
 .topnav a:hover { color: var(--ink); background: var(--surface2); }
 .topnav a.on { color: var(--ink); background: var(--surface2); }
-.topnav a .mini-badge {
+.mini-badge {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 19px; height: 19px; padding: 0 5px; margin-left: 7px; border-radius: 10px;
   background: #E5483F; color: #fff; font-weight: 700; font-size: 11.5px; vertical-align: 1px;
@@ -281,6 +285,12 @@ img { -webkit-user-drag: none; user-drag: none; }
 }
 .wizard-bar .inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; }
 .wizard-bar .hint { color: var(--ink2); font-weight: 600; font-size: 17px; }
+/* Phone width: the hint gets its own full line above the buttons instead of
+   wrapping into a skinny column beside them. */
+@media (max-width: 640px) {
+  .wizard-bar .inner { flex-wrap: wrap; gap: 10px 20px; padding: 12px 0 14px; }
+  .wizard-bar .hint { flex: 1 1 100%; font-size: 14px; }
+}
 
 /* ---------- Drop zone ---------- */
 .dropzone {
@@ -398,7 +408,9 @@ img { -webkit-user-drag: none; user-drag: none; }
 .table-foot { padding: 13px 22px; color: var(--ink3); font-family: var(--mono); font-size: 13.5px; border-top: 1px solid var(--hairline); }
 @media (max-width: 900px) {
   .fax-tr { grid-template-columns: 48px 1fr auto; }
-  .fax-tr .mono-col, .fax-tr .chev { display: none; }
+  /* !important: icon() writes an inline display on its span, which would
+     otherwise win and leave the chevron wrapping onto its own grid row. */
+  .fax-tr .mono-col, .fax-tr .chev { display: none !important; }
   .fax-tr .pill-col { display: none; }
 }
 
@@ -461,7 +473,13 @@ img { -webkit-user-drag: none; user-drag: none; }
 .plan-card .price { font-family: var(--mono); font-weight: 600; font-size: 34px; margin-top: 8px; }
 .plan-card .per { color: var(--ink3); font-size: 15px; }
 .plan-card .btn { margin-top: 20px; }
-.plan-card.best { border: 2px solid var(--ink); }
+/* Selectable plan cards: 2px border from the start so selection never shifts
+   layout; the radio's check fades in via opacity (icon() inlines display). */
+.plan-card.selectable { text-align: left; cursor: pointer; border: 2px solid var(--hairline); }
+.plan-card.selectable:hover { border-color: var(--hairline2); }
+.plan-card.selectable.on { border-color: var(--ink); background: var(--surface2); }
+.plan-card .radio { position: absolute; top: 20px; right: 20px; display: flex; align-items: center; justify-content: center; }
+.plan-card .radio:not(.on) > span { opacity: 0; }
 .card.plan-card { overflow: visible; }
 .plan-card .flag {
   position: absolute; top: -13px; left: 26px;
@@ -479,6 +497,68 @@ img { -webkit-user-drag: none; user-drag: none; }
 }
 .spotlight .eyebrow { color: rgba(255,255,255,.65); }
 .spotlight p { color: rgba(255,255,255,.80); }
+
+/* Whole-card upsell link (iOS SpotlightCard: the card itself is the button). */
+a.spotlight.upsell { display: block; text-decoration: none; }
+a.spotlight.upsell h2 { color: var(--on-spotlight); }
+a.spotlight.upsell .btn { pointer-events: none; }
+
+/* iOS PreviewFaxRow: dimmed non-interactive teaser rows in the unpaid inbox. */
+.preview-row { display: flex; align-items: flex-start; gap: 14px; padding: 16px 0; opacity: .7; }
+.preview-row + .preview-row { border-top: 1px solid var(--hairline); }
+.preview-row .bubble { flex: none; }
+
+/* iOS DemoChip. */
+.demo-chip {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 600; letter-spacing: .07em;
+  color: var(--warning); background: var(--warning-soft);
+  border-radius: var(--r-pill); padding: 2px 7px;
+}
+
+/* Home trust band: four compact proof cards. */
+.trust-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+@media (max-width: 980px) { .trust-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .trust-grid { grid-template-columns: 1fr; } }
+.trust-grid .card { padding: 24px 22px; }
+.trust-grid h3 { font-size: 17px; margin-top: 14px; }
+.trust-grid p { color: var(--ink2); font-size: 14.5px; line-height: 1.55; margin-top: 6px; }
+
+/* FAQ accordions: native <details>, house chrome. */
+.faq-card { padding: 4px 24px; }
+details.faq { border-top: 1px solid var(--hairline); }
+details.faq:first-of-type { border-top: 0; }
+details.faq summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  cursor: pointer; list-style: none; font-weight: 700; font-size: 16.5px; padding: 17px 0;
+}
+details.faq summary::-webkit-details-marker { display: none; }
+details.faq summary .chev { transition: transform .2s; flex: none; }
+details.faq[open] summary .chev { transform: rotate(90deg); }
+details.faq > p { color: var(--ink2); line-height: 1.6; padding: 0 0 17px; max-width: 58ch; }
+
+/* Pricing reassurances and the yearly savings tag. */
+.reassure { display: flex; justify-content: center; gap: 8px 28px; flex-wrap: wrap; margin-top: 26px; }
+.reassure .checkline { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.save-tag {
+  display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: var(--r-pill);
+  background: var(--success-soft); color: var(--success); font-size: 12.5px; font-weight: 700;
+}
+
+/* Link-your-iPhone sheet: the one-time code. */
+.link-code {
+  font-family: var(--mono); font-size: 34px; font-weight: 600; letter-spacing: .16em;
+  text-align: center; padding: 18px 10px; background: var(--surface2);
+  border-radius: 14px; margin-top: 16px;
+}
+
+/* Home "get the app" band: centered copy over the official badge. */
+.app-dl { padding: 44px 28px; text-align: center; }
+.app-dl-icon {
+  display: block; margin: 0 auto; width: 96px; height: 96px; border-radius: 22px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .14), inset 0 0 0 1px rgba(0, 0, 0, .06);
+}
+.app-dl .appstore-badge { margin-top: 24px; }
+.app-dl .appstore-badge img { margin: 0 auto; }
 
 /* ---------- Number panel ---------- */
 .number-panel .label { font-family: var(--mono); font-size: 12.5px; letter-spacing: .08em; color: var(--ink3); text-transform: uppercase; }
@@ -734,18 +814,25 @@ img { -webkit-user-drag: none; user-drag: none; }
   transition: opacity .6s ease;
   overflow: hidden;
 }
-/* Stacking: landed pile under the emerging sheet, shade above both. Explicit
-   z-index, because the 3D-transformed sheets otherwise composite over their
-   untransformed siblings whatever the DOM order says. */
+/* Stacking: landed pile under the emerging sheet. Explicit z-index, because
+   the 3D-transformed sheets otherwise composite over their untransformed
+   siblings whatever the DOM order says. */
 .fxm-outpage { z-index: 2; }
 .fxm-outpage.base { z-index: 1; }
-/* The machine's shadow falls ON the sheet at the slot, pinned while the paper
-   slides out underneath (iOS outLayer gradient overlay). */
-.fxm-outshade {
-  position: absolute; left: 50%; top: 0; width: 46.7cqw; height: 7cqw; z-index: 3;
-  transform: translateX(-50%); pointer-events: none;
+/* The machine's shadow falls ON the sheet (iOS outLayer overlay): a gradient
+   INSIDE the tilted sheet, so it projects, splays and clips with the paper
+   and never paints the tray around it. Height is the iOS sx(200) on a 560
+   sheet = 16.68cqw; the 60-deg tilt halves it on screen. At rest the slot
+   line sits 37.03cqw into the sheet (the resting translateY), so the shade
+   starts there; during eject the keyframes below counter-slide it from the
+   fully-inside offset, keeping it pinned at the slot while the paper moves. */
+.fxm-outpage .shade {
+  position: absolute; left: 0; top: 37.03cqw; width: 100%; height: 16.68cqw;
+  pointer-events: none;
   background: linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.22) 45%, rgba(0,0,0,0));
 }
+.fxm-outpage.eject .shade { animation: shadepin .55s cubic-bezier(.16,.84,.3,1) both; }
+@keyframes shadepin { from { top: 60.7cqw; } to { top: 37.03cqw; } }
 /* 0.55 s: the iOS outProgress glide (easeOut), one eject per landed page.
    From fully inside (-60.7 = own height) to the 39%-out rest; the clip window
    does the revealing, so no opacity games. */
@@ -756,6 +843,16 @@ img { -webkit-user-drag: none; user-drag: none; }
 }
 .fxm-confetti { position: absolute; inset: -14cqw -8cqw; width: auto; height: auto; pointer-events: none; }
 .fxm .fxm-hide { opacity: 0; }
+
+/* Above the wizard's sticky bar, so it never covers Next / Send fax. */
+.fax-dock.raised { bottom: 112px; }
+
+/* Active-faxes sheet rows: the iOS four-step capsule progression. */
+.job-stages { display: flex; gap: 8px; margin-top: 10px; width: 100%; }
+.job-stages .js-st { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--ink3); text-align: left; }
+.job-stages .js-st i { display: block; height: 4px; border-radius: var(--r-pill); background: var(--ink4); }
+.job-stages .js-st.on { color: var(--accent); }
+.job-stages .js-st.on i { background: var(--accent); }
 
 /* ---------- Floating sending dock (iOS tab-accessory twin) ----------
    NOT .status-pill: that class is the small status BADGE used in lists and
@@ -825,13 +922,13 @@ img { -webkit-user-drag: none; user-drag: none; }
 .footer .cols { display: flex; justify-content: space-between; gap: 30px; flex-wrap: wrap; }
 .footer button, .footer a { color: var(--ink2); text-decoration: none; font-weight: 600; font-size: 15px; display: block; padding: 5px 0; }
 .footer button:hover, .footer a:hover { color: var(--ink); }
-/* App Store download pattern in the brand column. */
-.footer .appstore-link {
-  display: inline-flex; align-items: center; gap: 8px; width: fit-content;
-  margin-top: 16px; padding: 9px 16px;
-  border: 1px solid var(--hairline2); border-radius: var(--r-pill);
-  font-size: 14.5px;
-}
+/* The link reset above turns every footer anchor into a block: restore the
+   brand lockup's flex row so mark and wordmark sit side by side. */
+.footer a.brand { display: flex; color: var(--ink); font-size: 26px; }
+/* Apple's official App Store badge: the artwork carries its own border, so no frame here. */
+.appstore-badge { display: inline-block; margin-top: 16px; padding: 0 !important; }
+.appstore-badge img { display: block; width: 150px; height: 50px; }
+.appstore-badge:hover { opacity: .85; }
 
 /* utility */
 .flex { display: flex; align-items: center; }
@@ -853,6 +950,38 @@ img { -webkit-user-drag: none; user-drag: none; }
   .container, .container.narrow, .container.tight { width: calc(100% - 32px); }
 }
 
+/* Headings break into even lines instead of leaving an orphan word. */
+.display-xl, .display-l, .display-m { text-wrap: balance; }
+
+/* Page lock while a sheet is open. Lenis covers the wheel path with
+   lenis-stopped; this covers touch scrolling and reduced-motion (no Lenis). */
+html.sheet-open, html.sheet-open body { overflow: hidden; }
+
+/* Lenis house rules, from its docs. */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* Marquee band: spacing lives inside each item (margin, no flex gap) so the
+   -50% keyframe is exactly one period and the loop never jumps. */
+.marquee { overflow: hidden; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 15px 0; }
+.marquee .track { display: flex; width: max-content; animation: marquee-roll 32s linear infinite; }
+.marquee span {
+  font-family: var(--mono); font-size: 14px; font-weight: 600;
+  letter-spacing: .14em; color: var(--ink3); white-space: nowrap; margin-right: 40px;
+}
+@keyframes marquee-roll { to { transform: translateX(-50%); } }
+
+/* Reveal on scroll (elements tagged data-reveal; see UI.watchReveals). */
+[data-reveal] {
+  opacity: 0; transform: translateY(18px);
+  transition: opacity .7s ease, transform .7s cubic-bezier(.16,.84,.3,1);
+  transition-delay: var(--reveal-delay, 0s);
+}
+[data-reveal].revealed { opacity: 1; transform: none; }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .001s !important; transition-duration: .001s !important; }
+  .marquee .track { animation: none; }
+  [data-reveal] { opacity: 1; transform: none; }
 }

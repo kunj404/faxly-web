@@ -42,11 +42,23 @@
       }
     },
 
+    // Browser-tab title per route, the web convention hash routers skip.
+    retitle() {
+      const seg = (location.hash || "#/").split("/")[1] || "";
+      const t = {
+        send: "Send a fax", inbox: "Inbox", sent: "Sent", contacts: "Contacts",
+        contact: "Contact", settings: "Settings", pricing: "Pricing",
+        transmit: "Sending a fax", fax: "Fax", legal: "Legal",
+      }[seg];
+      document.title = t ? `${t} · Fax` : "Fax · Send and receive faxes online";
+    },
+
     rerender(keep) {
       // keep === true preserves scroll: in-place updates (page add, reorder,
       // crop, sign, live list refresh) must not yank the view to the top.
       // hashchange passes an Event here, so navigation still scrolls to top.
       const y = keep === true ? scrollY : 0;
+      App.retitle();
       root.innerHTML = "";
       try {
         root.append(App.route());
@@ -56,8 +68,10 @@
         box.textContent = "Render error on " + location.hash + "\n" + (err.stack || err.message);
         root.append(box);
       }
-      scrollTo({ top: y, left: 0, behavior: "instant" });
+      if (App.lenis) App.lenis.scrollTo(y, { immediate: true, force: true });
+      else scrollTo({ top: y, left: 0, behavior: "instant" });
       App.refreshPill();
+      UI.watchReveals();
     },
 
     // The floating "sending" pill lives OUTSIDE the screen root, so it survives
@@ -78,7 +92,8 @@
   window.App = App;
 
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", App.applyTheme);
-  addEventListener("hashchange", App.rerender);
+  // Navigating (including the back button) dismisses any open sheet first.
+  addEventListener("hashchange", () => { UI.closeAllSheets(); App.rerender(); });
 
   // A file dropped outside the dropzone must never replace the page.
   addEventListener("dragover", (e) => e.preventDefault());
@@ -91,6 +106,12 @@
     if (type === "job" && /#\/(inbox|sent)$/.test(h2)) App.rerender(true);
     if (type === "job" || type === "records") App.refreshPill();
   });
+
+  // Lenis inertia scrolling (vendored). Wheel only: touch stays native, and
+  // reduced-motion users keep plain scrolling. Sheets stop it while open.
+  if (window.Lenis && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    App.lenis = new Lenis({ autoRaf: true });
+  }
 
   App.applyTheme();
   if (!location.hash || location.hash.startsWith("#/boot") || location.hash.startsWith("#/onboarding") || location.hash.startsWith("#/compose") || location.hash.startsWith("#/paywall")) {

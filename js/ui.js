@@ -97,15 +97,54 @@
   const pages = (n) => (n === 1 ? "1 page" : `${n} pages`);
 
   // ---------- Sheets ----------
+  // Dialog standards: Esc closes, focus moves in and back out, the page
+  // behind stops scrolling, and back-button navigation dismisses them all.
+  const openSheets = new Set();
+  function syncSheetState() {
+    document.documentElement.classList.toggle("sheet-open", openSheets.size > 0);
+    const lenis = window.App && window.App.lenis;
+    if (lenis) openSheets.size ? lenis.stop() : lenis.start();
+  }
   function openSheet(contentEl, { onClose } = {}) {
     const host = document.getElementById("sheets");
     const backdrop = h("div", { class: "sheet-backdrop" });
-    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true" }, h("div", { class: "grabber" }), contentEl);
+    // data-lenis-prevent: Lenis otherwise eats wheel events, which made tall
+    // sheets unscrollable on desktop; the attribute hands them back natively.
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", tabindex: "-1", "data-lenis-prevent": "" }, h("div", { class: "grabber" }), contentEl);
     backdrop.append(sheet);
     backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
-    function close() { backdrop.remove(); onClose && onClose(); }
+    const prevFocus = document.activeElement;
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    addEventListener("keydown", onKey);
+    let closed = false;
+    function close() {
+      if (closed) return;
+      closed = true;
+      removeEventListener("keydown", onKey);
+      openSheets.delete(close);
+      syncSheetState();
+      backdrop.remove();
+      if (prevFocus && prevFocus.isConnected) prevFocus.focus({ preventScroll: true });
+      onClose && onClose();
+    }
+    openSheets.add(close);
+    syncSheetState();
     host.append(backdrop);
+    sheet.focus({ preventScroll: true });
     return { close, el: sheet };
+  }
+  const closeAllSheets = () => [...openSheets].forEach((c) => c());
+
+  // ---------- Reveal on scroll ----------
+  // AOS-style: tag an element with data-reveal (stagger via --reveal-delay).
+  // The router rescans after each render; reduced motion shows all at once.
+  let revealIO = null;
+  function watchReveals() {
+    if (!("IntersectionObserver" in window)) return;
+    revealIO = revealIO || new IntersectionObserver((ents) => {
+      for (const en of ents) if (en.isIntersecting) { en.target.classList.add("revealed"); revealIO.unobserve(en.target); }
+    }, { rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll("[data-reveal]:not(.revealed)").forEach((el) => revealIO.observe(el));
   }
 
   // ---------- Toast ----------
@@ -127,5 +166,5 @@
     }
   }
 
-  window.UI = { h, icon, fmtPhone, relTime, fullDate, pages, openSheet, toast, statusMeta };
+  window.UI = { h, icon, fmtPhone, relTime, fullDate, pages, openSheet, closeAllSheets, watchReveals, toast, statusMeta };
 })();
