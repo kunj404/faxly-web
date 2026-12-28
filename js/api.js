@@ -1,4 +1,4 @@
-/* Mock backend for the Faxly web flow.
+/* Mock backend for the Fax web flow.
    Mirrors the iOS client's /v1 wire contract (Endpoints.swift) so the fetch layer can later be
    pointed at the real server: every public function maps 1:1 to a route and returns a Promise. */
 
@@ -25,24 +25,10 @@
     ];
   }
 
-  // Same six fixtures the iOS app seeds (system-contacts set, see the ss round of 2026-12-25).
-  const CONTACTS = [
-    { id: "c1", name: "Anna Haro", numbers: [{ label: "home fax", e164: "+15555228243" }] },
-    { id: "c2", name: "Daniel Higgins Jr.", numbers: [
-      { label: "home",     e164: "+15554787672" },
-      { label: "mobile",   e164: "+14085555270" },
-      { label: "home fax", e164: "+14085553514" }] },
-    { id: "c3", name: "David Taylor", numbers: [{ label: "home", e164: "+15556106679" }] },
-    { id: "c4", name: "Hank M. Zakroff", numbers: [
-      { label: "work", e164: "+15557664823" },
-      { label: "home", e164: "+17075551854" }] },
-    { id: "c5", name: "John Appleseed", numbers: [
-      { label: "mobile", e164: "+18885555512" },
-      { label: "home",   e164: "+18885551212" }] },
-    { id: "c6", name: "Kate Bell", numbers: [
-      { label: "mobile", e164: "+15555648583" },
-      { label: "main",   e164: "+14155553695" }] },
-  ];
+  // Starts empty on the web: iOS fills Contacts from the device address book (CNContactStore;
+  // the Anna Haro set is Apple's simulator fixtures), which a browser can't read. Category norm
+  // (Fax.Plus, iFax): the user adds contacts, and recipients surface as recents from history.
+  const CONTACTS = [];
 
   const AVAILABLE_NUMBERS = [
     { e164: "+14155550134", city: "San Francisco, CA", region: "CA", suggested: true },
@@ -53,9 +39,9 @@
   ];
 
   const PLANS = [
-    { id: "yearly",  name: "Yearly",  price: "$199.00", per: "year",  cta: "$199.00 / year",  best: true },
-    { id: "monthly", name: "Monthly", price: "$29.00",  per: "month", cta: "$29.00 / month" },
-    { id: "weekly",  name: "Weekly",  price: "$9.00",   per: "week",  cta: "$9.00 / week" },
+    { id: "yearly",  name: "Yearly",  price: "$199.00", per: "year",  periodDays: 365, cta: "$199.00 / year",  best: true, save: "Save 43% vs monthly" },
+    { id: "monthly", name: "Monthly", price: "$29.00",  per: "month", periodDays: 30,  cta: "$29.00 / month" },
+    { id: "weekly",  name: "Weekly",  price: "$9.00",   per: "week",  periodDays: 7,   cta: "$9.00 / week" },
   ];
 
   const FAILURES = {
@@ -103,7 +89,8 @@
   function freshState() {
     return {
       onboarded: false,
-      plan: null,              // {id, since}
+      plan: null,              // {id, since, source: "web"|"appstore", renewsAt, card}
+      phonePlan: null,         // the simulated iPhone's own App Store sub {id, since}
       number: null,            // {e164, city}
       numberState: "none",     // none | provisioning | active | grace
       graceUntil: null,
@@ -121,6 +108,17 @@
   // Drop any live jobs from a previous session.
   S.jobs = [];
   (S.contacts || []).forEach(c => CONTACTS.push(c));
+
+  // Older stored states: the plan carried no billing source.
+  if (S.plan && !S.plan.source) {
+    const p = PLANS.find(x => x.id === S.plan.id) || PLANS[0];
+    S.plan.source = "web";
+    S.plan.renewsAt = S.plan.since + p.periodDays * day;
+  }
+  // The link-code flow was removed (owner, 2026-12-28): drop any stored trace.
+  delete S.linkedPhone;
+  if (S.prefs) delete S.prefs.linkedIphone;
+  S.phonePlan = S.phonePlan || null;
 
   function save() {
     // Page images are nice-to-have: if the browser's quota is hit, drop them
@@ -197,6 +195,26 @@
     emit("records");
   }
 
+  // ---------- Entitlement ----------
+  // One server-side account, the way the fax category runs it (Fax.Plus, iFax):
+  // the SERVER is the entitlement authority; each platform bills through its own
+  // store (web = card checkout, iPhone = Apple IAP) and the other platform only
+  // displays that entitlement, never manages the foreign billing.
+  function grant(planId, source, card) {
+    const plan = PLANS.find(p => p.id === planId) || PLANS[0];
+    S.plan = { id: plan.id, since: now(), source, renewsAt: now() + plan.periodDays * day, card: card || null };
+    if (S.number) S.numberState = "active";
+    S.graceUntil = null;
+    save(); emit("account");
+    return S.plan;
+  }
+
+  function dropPlan() {
+    S.plan = null;
+    if (S.number) { S.numberState = "grace"; S.graceUntil = now() + 20 * hr - 1 * min; }
+    save(); emit("account");
+  }
+
   // ---------- Public API (1:1 with /v1 routes) ----------
   window.API = {
     PLANS, FAILURES, FACTS, CONTACTS,
@@ -208,6 +226,34 @@
       (S.contacts = S.contacts || []).push(c);
       save();
       return c;
+    },
+
+    contactFor: (e164) => CONTACTS.find(c => c.numbers.some(n => n.e164 === e164)) || null,
+
+    // Bulk import (Fax.Plus/iFax pattern): rows arrive pre-validated by the sheet.
+    importContacts(rows) {
+      rows.forEach(r => {
+        const c = { id: "c" + Math.random().toString(36).slice(2, 8), name: r.name, company: null, numbers: [{ label: "fax", e164: r.e164 }] };
+        CONTACTS.push(c);
+        (S.contacts = S.contacts || []).push(c);
+      });
+      save();
+      return rows.length;
+    },
+
+    // Recent recipients, newest first, one entry per number: with no device address book
+    // on the web, send history is what fills the picker (Fax.Plus/iFax pattern).
+    recents(limit = 5) {
+      const seen = new Set(); const out = [];
+      const recs = [...S.records].sort((a, b) => b.at - a.at);
+      for (const r of recs) {
+        if (r.direction !== "outbound" || seen.has(r.peer)) continue;
+        seen.add(r.peer);
+        const c = CONTACTS.find(x => x.numbers.some(n => n.e164 === r.peer));
+        out.push({ e164: r.peer, at: r.at, name: c ? c.name : null });
+        if (out.length >= limit) break;
+      }
+      return out;
     },
 
     state: () => S,
@@ -233,20 +279,55 @@
       return S.number;
     },
 
-    // POST /v1/subscriptions/verify (the mock IAP purchase)
-    async purchase(planId) {
+    // POST /v1/billing/checkout: the web card purchase (Stripe in production).
+    // The iPhone never calls this; it buys through StoreKit and the server
+    // verifies that transaction via POST /v1/subscriptions/verify instead.
+    async purchase(planId, card) {
       await wait(1800);
-      S.plan = { id: planId, since: now() };
-      if (S.number) S.numberState = "active";
-      S.graceUntil = null;
-      save(); emit("account");
-      return S.plan;
+      const digits = ((card && card.number) || "").replace(/\D/g, "");
+      if (digits === "4000000000000002") {
+        const err = new Error("Your card was declined. Try a different card.");
+        err.code = "card_declined";
+        throw err;
+      }
+      return grant(planId, "web", card ? { brand: card.brand || "Card", last4: digits.slice(-4) } : null);
     },
 
-    async cancelPlan() {   // demo helper: puts the account in the reclaim state
-      S.plan = null;
-      if (S.number) { S.numberState = "grace"; S.graceUntil = now() + 20 * hr - 1 * min; }
+    // POST /v1/billing/cancel. Web-billed plans only: an App Store subscription
+    // is managed by Apple alone, the web side just reflects it (category norm).
+    async cancelPlan() {
+      if (S.plan && S.plan.source === "appstore") return false;
+      dropPlan();
+      return true;
+    },
+
+    // POST /v1/billing/payment-method
+    setCard(card) {
+      if (!S.plan) return;
+      S.plan.card = card;
       save(); emit("account");
+    },
+
+    // GET /v1/subscriptions/me, re-checked on demand (web twin of iOS Restore
+    // Purchases). How the web proves it is the same account is an open design
+    // decision (the link-code flow was rejected; the category norm is a real
+    // account): the demo simply finds the simulated iPhone's App Store sub.
+    async restore() {
+      await wait(1200);
+      if (S.plan) return { found: true, plan: S.plan };
+      if (S.phonePlan) return { found: true, imported: true, plan: grant(S.phonePlan.id, "appstore") };
+      return { found: false };
+    },
+
+    // Demo controls: play the iPhone's side so the sync direction can be seen.
+    simulatePhonePurchase(planId) {
+      S.phonePlan = { id: planId, since: now() };
+      save(); emit("account");
+    },
+    simulatePhoneCancel() {
+      S.phonePlan = null;
+      if (S.plan && S.plan.source === "appstore") dropPlan();
+      else { save(); emit("account"); }
     },
 
     // GET /v1/fax/records

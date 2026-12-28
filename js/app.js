@@ -99,10 +99,12 @@
   addEventListener("dragover", (e) => e.preventDefault());
   addEventListener("drop", (e) => e.preventDefault());
 
-  // Keep list screens live while jobs progress or records change.
+  // Keep list screens live while jobs progress or records change. Settings and
+  // Pricing listen too: entitlement changes (an App Store purchase syncing in,
+  // a cancellation landing) must repaint them without a manual reload.
   API.on((type) => {
     const h2 = location.hash;
-    if ((type === "records" || type === "account") && /#\/(inbox|sent|contacts)?$/.test(h2)) App.rerender(true);
+    if ((type === "records" || type === "account") && /#\/(inbox|sent|contacts|settings|pricing)?$/.test(h2)) App.rerender(true);
     if (type === "job" && /#\/(inbox|sent)$/.test(h2)) App.rerender(true);
     if (type === "job" || type === "records") App.refreshPill();
   });
@@ -112,6 +114,22 @@
   if (window.Lenis && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
     App.lenis = new Lenis({ autoRaf: true });
   }
+
+  // Back to top: one shared floating button outside #app, so it survives
+  // rerenders like the sending pill. Shows once the page is most of a
+  // viewport deep; raised on the wizard to clear the sticky bar.
+  const toTop = UI.h("button", {
+    class: "to-top", "aria-label": "Back to top",
+    onclick: () => App.lenis ? App.lenis.scrollTo(0) : scrollTo({ top: 0, behavior: "smooth" }),
+  }, UI.icon("chev-u", 22));
+  document.body.append(toTop);
+  const syncToTop = () => {
+    toTop.classList.toggle("show", scrollY > innerHeight * 0.5);
+    toTop.classList.toggle("raised", (location.hash || "").startsWith("#/send"));
+  };
+  addEventListener("scroll", syncToTop, { passive: true });
+  addEventListener("hashchange", syncToTop);
+  syncToTop();
 
   App.applyTheme();
   if (!location.hash || location.hash.startsWith("#/boot") || location.hash.startsWith("#/onboarding") || location.hash.startsWith("#/compose") || location.hash.startsWith("#/paywall")) {

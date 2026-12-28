@@ -1,0 +1,55 @@
+/* Static support/terms/privacy pages: same tokens and chrome as the SPA
+   (app.css loads first), plus long-form prose styles the app never needs. */
+
+.legal-hero { padding: 54px 0 8px; }
+.legal-hero h1 { margin-top: 10px; }
+.legal-hero .dates { margin-top: 10px; }
+main.legal { padding: 28px 0 10px; flex: 1; }
+main.legal .card { margin-bottom: 20px; }
+
+/* Prose */
+.prose { padding: 6px 30px 30px; }
+.prose h2 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; margin: 30px 0 8px; }
+.prose h3 { font-size: 16.5px; font-weight: 700; margin: 22px 0 6px; }
+.prose p { color: var(--ink2); font-size: 16px; line-height: 1.65; margin: 10px 0; }
+.prose ul { padding-left: 22px; margin: 10px 0; }
+.prose li { color: var(--ink2); font-size: 16px; line-height: 1.6; margin: 7px 0; }
+.prose strong { color: var(--ink); }
+.prose a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+
+/* Data table (privacy): house hairlines, scrolls sideways on phones. */
+.table-scroll { overflow-x: auto; margin: 14px 0; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 560px; }
+.prose th { text-align: left; font-family: var(--mono); font-weight: 600; font-size: 12px;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--ink3);
+  padding: 10px 12px; border-bottom: 1px solid var(--hairline2); }
+.prose td { padding: 11px 12px; border-bottom: 1px solid var(--hairline); vertical-align: top;
+  color: var(--ink2); line-height: 1.5; }
+.prose td:first-child { color: var(--ink); font-weight: 600; white-space: nowrap; }
+
+/* Emergency / caution note */
+.legal-note { background: var(--warning-soft); color: var(--warning);
+  border-radius: var(--r-m); padding: 14px 18px; font-size: 14.5px; font-weight: 600;
+  line-height: 1.55; margin: 26px 0 4px; }
+
+/* Contact card (support) */
+.contact-card { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 24px 30px; }
+.contact-card p { color: var(--ink2); margin: 0; }
+
+/* The SPA builds its rows in JS with inline bits; these static twins need the
+   anchor reset that .footer applies, done here for in-page link rows. */
+.link-rows a.row { text-decoration: none; transition: background .15s ease; }
+.link-rows a.row:hover { background: var(--surface2); }
+
+/* No JS menu sheet here, so the nav stays visible at phone widths. */
+@media (max-width: 860px) {
+  .topnav { display: flex; margin-left: 0; gap: 0; }
+  .topnav a { padding: 9px 9px; font-size: 14px; }
+}
+@media (max-width: 680px) {
+  .topbar .inner { gap: 10px; }
+  .topbar .right .topbar-cta { display: none; }
+  .brand { font-size: 22px; }
+  .brand .mark { width: 30px; height: 30px; }
+  .prose { padding: 2px 20px 22px; }
+}

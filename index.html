@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="img/app-icon-72.png">
 <link rel="apple-touch-icon" href="img/app-icon-180.png">
 <!-- ?v= busts the browser cache; bump it whenever css/js change ships. -->
-<link rel="stylesheet" href="css/app.css?v=16">
+<link rel="stylesheet" href="css/app.css?v=22">
 <!-- TODO · web flow parity with iOS (owner, 2026-12-25). Tick items here as they land.
   [x] Picked images become real fax pages (grayscale, downscaled)       js/screens.js filesToPages/faxifyToPage
   [x] PDF import renders its real pages (pdf.js, loaded on demand)      js/screens.js pdfToPages/loadPdfJs
@@ -23,6 +23,8 @@
   [x] Sending animation: each page feeds into the machine, sheet ejects js/screens.js faxMachine.feedCycle + Transmit
   [x] Unpaid Inbox/Sent/send match iOS (DEMO previews, locked send)     js/screens.js upsell/previewFaxRow/benefitsCard
   [x] App Store download UI: official badge + smart banner              img/appstore-badge.svg, footer(), Home appSection
+  [x] Web IAP: validated card checkout, plan switch, manage + cancel    js/screens.js cardForm/checkout/manageSubscription
+  [x] iPhone sync: billing source badges + restore import               js/api.js grant/restore · link-code flow removed (owner, 2026-12-28; proper account-style pattern TBD)
 -->
 </head>
 <body>
@@ -31,10 +33,10 @@
 <div id="toasts"></div>
 <!-- Vendored (no CDN at runtime): Lenis inertia scrolling, 1.3.32. -->
 <script src="js/vendor/lenis.min.js"></script>
-<script src="js/api.js?v=16"></script>
-<script src="js/ui.js?v=16"></script>
-<script src="js/fx.js?v=16"></script>
-<script src="js/screens.js?v=16"></script>
-<script src="js/app.js?v=16"></script>
+<script src="js/api.js?v=28"></script>
+<script src="js/ui.js?v=28"></script>
+<script src="js/fx.js?v=28"></script>
+<script src="js/screens.js?v=28"></script>
+<script src="js/app.js?v=28"></script>
 </body>
 </html>

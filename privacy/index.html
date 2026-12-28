@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy Policy · Fax</title>
+<meta name="description" content="Privacy Policy for Fax: no account, no ads, only what faxing needs.">
+<meta name="color-scheme" content="light dark">
+<script>
+/* Same theme rule as the SPA (js/app.js applyTheme): honor the appearance
+   pref saved by the web app, else follow the system. */
+(function () {
+  var pref = "system";
+  try {
+    var s = JSON.parse(localStorage.getItem("faxly.web.v1"));
+    pref = (s && s.prefs && s.prefs.appearance) || "system";
+  } catch (e) { /* storage off: system */ }
+  var mq = matchMedia("(prefers-color-scheme: dark)");
+  function apply() {
+    document.documentElement.dataset.theme =
+      pref === "dark" || (pref === "system" && mq.matches) ? "dark" : "light";
+  }
+  mq.addEventListener("change", apply);
+  apply();
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="../img/app-icon-72.png">
+<link rel="apple-touch-icon" href="../img/app-icon-180.png">
+<link rel="stylesheet" href="../css/app.css?v=22">
+<link rel="stylesheet" href="../css/legal.css?v=2">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="container inner">
+      <a class="brand" href="../">
+        <span class="mark"><img src="../img/app-icon-72.png" alt=""></span>Fax
+      </a>
+      <nav class="topnav" aria-label="Main">
+        <a href="../support/">Support</a>
+        <a href="../terms/">Terms</a>
+        <a href="./" class="on">Privacy</a>
+      </nav>
+      <div class="right">
+        <a class="btn btn-primary topbar-cta" href="../">Open Fax</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="legal-hero">
+    <div class="container tight">
+      <div class="eyebrow mono-eyebrow">FAX · LEGAL</div>
+      <h1 class="display-l">Privacy Policy</h1>
+      <p class="meta mono muted dates">Effective September 17, 2026 · Last updated September 30, 2026</p>
+    </div>
+  </section>
+
+  <main class="legal">
+    <div class="container tight">
+      <div class="card prose">
+
+        <p>Fax ("<strong>Fax</strong>," "we," "us," or "our") lets you send and receive real
+        faxes from your iPhone. This Privacy Policy explains what information the Fax app
+        collects, how we use it, and the choices you have. By using Fax, you agree to this policy.</p>
+
+        <p><span class="badge-soft">No account. No ads.</span></p>
+
+        <h2>The short version</h2>
+        <ul>
+          <li>You don't create an account. No name, email, or password is required to use Fax.</li>
+          <li>We collect only what's needed to send and receive your faxes and to run your subscription.</li>
+          <li>We show <strong>no</strong> ads. To learn which ad campaign led you to Fax, we use a measurement partner (AppsFlyer); with your permission this can include your device's advertising identifier.</li>
+          <li>Your device's contacts stay on your device. We never upload your address book.</li>
+        </ul>
+
+        <h2>Information we collect</h2>
+        <p>Most of the following is used only to make the app work ("App Functionality") and is linked to
+        your device-based identity. The advertising identifier is used, only with your permission, to
+        measure ad campaigns (see <a href="#measurement">Advertising measurement</a> below):</p>
+        <div class="table-scroll">
+          <table>
+            <tr><th>Data</th><th>What it is</th><th>Why</th></tr>
+            <tr><td>Phone numbers</td><td>Your assigned Fax number, and the sender/recipient numbers on each fax</td><td>To route and deliver faxes to and from your number</td></tr>
+            <tr><td>Fax documents</td><td>The files you send and the faxes you receive</td><td>To transmit, deliver, and let you view your faxes</td></tr>
+            <tr><td>Device identifier</td><td>A random per-install ID generated on your device</td><td>To identify your anonymous, device-based account</td></tr>
+            <tr><td>User identifier</td><td>An account ID (and a recovery ID) assigned by our service</td><td>To keep your number and history, and restore them if you reinstall</td></tr>
+            <tr><td>Purchase history</td><td>The App Store transaction/receipt for your subscription</td><td>To verify your subscription and unlock the app</td></tr>
+            <tr><td>Push token</td><td>An Apple-issued notification token (if you enable notifications)</td><td>To alert you when a fax arrives or a delivery completes</td></tr>
+            <tr><td>Advertising identifier (IDFA)</td><td>Apple's per-device advertising ID, used only if you allow tracking</td><td>To measure which ad campaign led you to install Fax (through AppsFlyer)</td></tr>
+          </table>
+        </div>
+
+        <h3>Your contacts</h3>
+        <p>If you grant Contacts access, Fax reads your address book <strong>only on your device</strong>
+        so you can pick someone to fax without typing a number. Your contacts are never transmitted to us
+        or to anyone else. You can revoke this permission any time in iOS Settings.</p>
+
+        <h3>Camera and photos</h3>
+        <p>If you scan a document or import a photo, the resulting file is used to build the fax you choose
+        to send. We access the camera and your selected photos only for that purpose.</p>
+
+        <h2>How we use information</h2>
+        <ul>
+          <li>To send, receive, and display your faxes and their delivery status.</li>
+          <li>To assign and maintain your dedicated fax number.</li>
+          <li>To verify and manage your subscription and entitlement.</li>
+          <li>To send you notifications you've enabled (fax arrivals and delivery updates).</li>
+          <li>To provide support, prevent abuse, and keep the service secure and reliable.</li>
+        </ul>
+
+        <h2>How information is shared</h2>
+        <p>We do not sell your personal information. We share information only with service providers who
+        help operate Fax, and only as needed to run the service:</p>
+        <ul>
+          <li><strong>Telecommunications / fax carriers</strong>: to transmit and receive faxes over the phone network.</li>
+          <li><strong>Cloud hosting &amp; storage providers</strong>: to store and move fax documents securely.</li>
+          <li><strong>Apple</strong>: processes your subscription purchase and delivers push notifications.</li>
+          <li><strong>AppsFlyer</strong>: measures which marketing campaign led to your install, as described in <a href="#measurement">Advertising measurement</a>.</li>
+        </ul>
+        <p>We may also disclose information if required by law, to comply with legal process, or to protect
+        the rights, safety, and security of our users and our service.</p>
+
+        <h2 id="measurement">Advertising measurement</h2>
+        <p>We show no ads inside Fax, and we do not sell your personal information. We do measure which
+        marketing campaign led you to install the app, so we know where our effort is worthwhile. For this
+        we use a mobile-measurement partner, <strong>AppsFlyer</strong>, which records install and
+        subscription events tied to your device.</p>
+        <p>On first launch we ask, through Apple's App Tracking Transparency prompt, whether we may use your
+        device's advertising identifier (IDFA) for this measurement. If you decline, measurement continues
+        without the IDFA and is not linked to you across other companies' apps or websites. You can change
+        your choice at any time in iOS Settings under Privacy &amp; Security, then Tracking.</p>
+
+        <h2>Data retention</h2>
+        <p>We keep your fax documents and history so they're available to you in the app while your account
+        and subscription are active. You can delete individual faxes in the app at any time. If your
+        subscription lapses, your number may be released and associated data may be deleted after a
+        reasonable period. You may request deletion of your data by contacting us.</p>
+
+        <h2>Security</h2>
+        <p>Faxes are transmitted over encrypted connections (HTTPS/TLS), and documents are stored using
+        access-controlled cloud storage. No method of transmission or storage is 100% secure, but we work
+        to protect your information using industry-standard safeguards. Note that faxing itself relies on
+        the public telephone network, which is outside our control.</p>
+
+        <h2>Children's privacy</h2>
+        <p>Fax is not directed to children and is intended for users 17 and older. We do not knowingly
+        collect information from children. If you believe a child has provided us information, contact us
+        and we will delete it.</p>
+
+        <h2>Your choices &amp; rights</h2>
+        <ul>
+          <li>Turn Contacts, Camera, Photos, or Notifications access on or off in iOS Settings.</li>
+          <li>Delete faxes within the app.</li>
+          <li>Manage or cancel your subscription in your App Store account settings.</li>
+          <li>Depending on where you live, you may have rights to access, correct, or delete your data. To exercise them, contact us at the address below.</li>
+        </ul>
+
+        <h2>International users</h2>
+        <p>Fax is operated from the United States. If you use the app from outside the U.S., your
+        information may be processed in the U.S. and other countries where our service providers operate.</p>
+
+        <h2>Changes to this policy</h2>
+        <p>We may update this Privacy Policy from time to time. When we do, we'll revise the "Last
+        updated" date above and, where appropriate, provide additional notice.</p>
+
+        <h2>Contact us</h2>
+        <p>Questions about this policy or your data? Email
+        <a href="mailto:customerCare@faxly.com">customerCare@faxly.com</a>.</p>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container cols">
+      <div>
+        <a class="brand" href="../">
+          <span class="mark"><img src="../img/app-icon-72.png" alt=""></span>Fax
+        </a>
+        <p class="subhead muted" style="max-width:300px;margin-top:12px">
+          Send and receive faxes from your iPhone or browser. Encrypted in transit and at rest.</p>
+      </div>
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px">Product</div>
+        <a href="../#/send">Send a fax</a>
+        <a href="../#/pricing">Pricing</a>
+      </div>
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px">Company</div>
+        <a href="../support/">Help &amp; Support</a>
+        <a href="../terms/">Terms of Use</a>
+        <a href="./">Privacy Policy</a>
+      </div>
+      <div class="caption faint" style="align-self:flex-end">© 2026 Fax. All rights reserved.</div>
+    </div>
+  </footer>
+
+</div>
+
+<button class="to-top" aria-label="Back to top">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+</button>
+<script>
+(function () {
+  var tt = document.querySelector(".to-top");
+  tt.addEventListener("click", function () { scrollTo({ top: 0, behavior: "smooth" }); });
+  addEventListener("scroll", function () {
+    tt.classList.toggle("show", scrollY > innerHeight * 0.5);
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>

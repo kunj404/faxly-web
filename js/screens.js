@@ -1,4 +1,4 @@
-/* Faxly web screens. Real website layout: top nav, marketing home, 3-step send wizard,
+/* Fax web screens. Real website layout: top nav, marketing home, 3-step send wizard,
    master lists with sidebar, pricing with number purchase, settings, transmit scene.
    Visual DNA (palette, type, mono figures) ported from the iOS app. */
 
@@ -7,6 +7,10 @@
 
   const go = (hash) => { location.hash = hash; };
   const paid = () => !!API.state().plan;
+  const planOf = (id) => API.PLANS.find(p => p.id === id);
+  const renewDate = (ts) => new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  // iOS StoreManager.disclosureText twin (the Guideline 3.1.2 point-of-purchase line).
+  const disclosure = (p) => `${p.name}: ${p.cta} \u2022 Auto-renews until cancelled \u2022 Cancel anytime`;
 
   // ================================================================ chrome
   function brand() {
@@ -32,8 +36,8 @@
     } else {
       right.append(h("span", { class: "trust-chip" }, icon("seal", 18), "Secure connection"));
     }
-    if (!paid()) right.append(h("a", { class: "btn btn-primary", style: "min-height:44px;padding:0 20px;font-size:15.5px", href: "#/pricing" }, "Get your number"));
-    right.append(h("a", { class: "icon-btn", href: "#/settings", "aria-label": "Settings" }, icon("gear", 22)));
+    if (!paid()) right.append(h("a", { class: "btn btn-primary topbar-cta", style: "min-height:44px", href: "#/pricing" }, "Get your number"));
+    right.append(h("a", { class: "icon-btn gear-btn", href: "#/settings", "aria-label": "Settings" }, icon("gear", 22)));
     right.append(h("button", { class: "icon-btn menu-btn", "aria-label": "Menu", onclick: menuSheet }, icon("dots", 22)));
 
     return h("header", { class: "topbar" },
@@ -44,7 +48,8 @@
           link("#/inbox", "Inbox", "inbox", unread || null),
           link("#/sent", "Sent", "sent"),
           link("#/contacts", "Contacts", "contacts"),
-          link("#/pricing", "Pricing", "pricing")),
+          // iOS parity: a paid user never sees a paywall entry; billing lives in Settings.
+          paid() ? null : link("#/pricing", "Pricing", "pricing")),
         right));
   }
 
@@ -61,15 +66,17 @@
       item("#/inbox", "Inbox", "inbox", unread || null),
       item("#/sent", "Sent", "arrow-out"),
       item("#/contacts", "Contacts", "contacts"),
-      item("#/pricing", "Pricing", "zap"),
+      paid() ? null : item("#/pricing", "Pricing", "zap"),
       item("#/settings", "Settings", "gear")));
   }
 
-  // The iPhone app's real link targets (SettingsView.swift).
+  // Local twins of the pages the iPhone app opens (SettingsView.swift). The
+  // same /support/ /terms/ /privacy/ paths keep working if this repo moves to
+  // the postman001995-a11y user site, so shipped builds never hit a dead link.
   const IOS_LINKS = {
-    help: "https://postman001995-a11y.github.io/support/",
-    terms: "https://postman001995-a11y.github.io/terms/",
-    privacy: "https://postman001995-a11y.github.io/privacy/",
+    help: "support/",
+    terms: "terms/",
+    privacy: "privacy/",
     appStore: "https://apps.apple.com/app/id6812736386",
   };
 
@@ -84,21 +91,23 @@
         h("div", null,
           h("div", { class: "eyebrow", style: "margin-bottom:8px" }, "Product"),
           h("a", { href: "#/send" }, "Send a fax"),
-          h("a", { href: "#/pricing" }, "Pricing"),
+          paid() ? null : h("a", { href: "#/pricing" }, "Pricing"),
           h("a", { href: "#/inbox" }, "Inbox")),
         h("div", null,
           h("div", { class: "eyebrow", style: "margin-bottom:8px" }, "Company"),
-          // Same targets the iPhone app opens from Settings.
-          h("a", { href: IOS_LINKS.help, target: "_blank", rel: "noopener" }, "Help & Support"),
-          h("a", { href: IOS_LINKS.terms, target: "_blank", rel: "noopener" }, "Terms of Service"),
-          h("a", { href: IOS_LINKS.privacy, target: "_blank", rel: "noopener" }, "Privacy Policy")),
+          // Same targets the iPhone app opens from Settings; ours now, so same tab.
+          h("a", { href: IOS_LINKS.help }, "Help & Support"),
+          h("a", { href: IOS_LINKS.terms }, "Terms of Service"),
+          h("a", { href: IOS_LINKS.privacy }, "Privacy Policy"),
+          h("a", { href: "mailto:customerCare@faxly.com" }, "Contact Us")),
         h("div", { class: "caption faint", style: "align-self:flex-end" }, "© 2026 Fax. Demo build.")));
   }
 
   // One FAQ accordion row: native <details>, house chrome (Home and Pricing).
+  // Down chevron = expands in place; right chevron stays the navigate-away sign.
   function faqItem(q, a) {
     return h("details", { class: "faq" },
-      h("summary", null, q, icon("chev-r", 18, "chev")),
+      h("summary", null, q, icon("chev-d", 18, "chev")),
       h("p", null, a));
   }
 
@@ -403,7 +412,9 @@
               "Send a fax in three steps, and get a real fax number that receives for you around the clock. No hardware, no phone line, no toner tantrums."),
             h("div", { class: "ctas" },
               h("a", { class: "btn btn-primary btn-big", href: "#/send" }, icon("send", 20), "Send a fax now"),
-              h("a", { class: "btn btn-secondary btn-big", href: "#/pricing" }, "Get your fax number")),
+              paid()
+                ? h("a", { class: "btn btn-secondary btn-big", href: "#/inbox" }, "Open your inbox")
+                : h("a", { class: "btn btn-secondary btn-big", href: "#/pricing" }, "Get your fax number")),
             h("div", { class: "assurance" }, icon("seal", 18), "Encrypted in transit and at rest. HIPAA-friendly workflow.")),
           h("div", null, faxMachine({ lcd: "READY", sub: "Fax from your browser", breathe: true, feed: true, feedMeta: "4 pages · 312 kB" }).el))),
       h("div", { class: "strip" },
@@ -482,10 +493,10 @@
             h("h2", { class: "display-l" }, "Built like a vault, not a copier."),
             h("p", null, "Faxing survives in medicine and law because it is point to point. We keep that promise on the web.")),
           h("div", { class: "trust-grid" },
-            ...[["seal", "Encrypted in transit", "Every page travels over an encrypted connection from your browser to the far machine."],
-              ["hand", "Encrypted at rest", "Stored faxes stay encrypted until you open them. Delete one and it is gone."],
+            ...[["lock", "Encrypted in transit", "Every page travels over an encrypted connection from your browser to the far machine."],
+              ["shield", "Encrypted at rest", "Stored faxes stay encrypted until you open them. Delete one and it is gone."],
               ["check", "Delivery receipts", "A timestamped receipt records the moment the receiving machine answered."],
-              ["book", "HIPAA-friendly workflow", "Point-to-point delivery with an audit trail: the reason regulated teams still fax."],
+              ["seal", "HIPAA-friendly workflow", "Point-to-point delivery with an audit trail: the reason regulated teams still fax."],
             ].map(([ic, t, sub], i) => h("div", { class: "card", "data-reveal": "", style: `--reveal-delay:${i * 0.07}s` },
               h("span", { class: "bubble" }, icon(ic, 22)),
               h("h3", null, t),
@@ -1233,6 +1244,27 @@
           h("div", { class: "meta muted mono" }, c.numbers.length === 1 ? fmtPhone(c.numbers[0].e164) : `${fmtPhone(c.numbers[0].e164)} · ${c.numbers.length} numbers`)),
         icon("chev-r", 18, "chev")));
 
+    // Category picker (Fax.Plus/iFax): recents from send history fill in for the
+    // device address book the web doesn't have; saved contacts sit below them.
+    const recents = API.recents(5);
+    const recentsCard = recents.length ? h("div", { class: "card" },
+      h("div", { class: "row" }, h("span", { class: "card-title" }, "Recents")),
+      ...recents.map(rc => h("button", { class: "row row-sep", onclick: () => fill(rc.e164, rc.name || fmtPhone(rc.e164)) },
+        h("span", { class: "bubble" }, icon("clock", 20)),
+        h("span", { class: "grow" },
+          h("div", { class: `headline ${rc.name ? "" : "mono"}`, style: rc.name ? "" : "font-weight:500" }, rc.name || fmtPhone(rc.e164)),
+          h("div", { class: "meta muted" }, relTime(rc.at))),
+        icon("chev-r", 18, "chev")))) : null;
+    const savedCard = API.CONTACTS.length ? h("div", { class: "card" },
+      h("div", { class: "row" },
+        h("span", { class: "card-title grow" }, "Saved contacts"),
+        h("button", { class: "icon-btn", "aria-label": "New contact", onclick: () => openAddContact() }, icon("plus", 20))),
+      ...contactRows) : null;
+    const pickerEmpty = !recentsCard && !savedCard ? h("div", { class: "card card-pad" },
+      h("div", { class: "card-title" }, "No contacts yet"),
+      h("p", { class: "subhead muted mt6" }, "Everyone you fax shows up here as a recent, and you can save a contact any time."),
+      h("button", { class: "btn btn-secondary mt14", onclick: () => openAddContact() }, icon("plus", 18), "New contact")) : null;
+
     const bar = wizardBar("Who gets this fax?", 1, "Next: review", digitsOk(w.to), () => { w.step = 3; App.rerender(); });
     nextBtn = bar.querySelector(".btn-primary");
 
@@ -1252,9 +1284,8 @@
                   h("input", { type: "checkbox", checked: w.coverOn || null, onchange: (e) => { w.coverOn = e.target.checked; coverBody.classList.toggle("hidden", !w.coverOn); } }),
                   h("span", { class: "track" }, h("span", { class: "knob" })))),
               h("div", { class: "cover-box" }, coverBody))),
-          h("div", { class: "card", style: "align-self:start" },
-            h("div", { class: "row" }, h("span", { class: "card-title" }, "Saved contacts")),
-            contactRows))),
+          h("div", { style: "align-self:start;display:grid;gap:20px" },
+            recentsCard, savedCard, pickerEmpty))),
       bar);
   }
 
@@ -1471,10 +1502,106 @@
       h("button", { class: "btn btn-secondary btn-big mt20", style: "width:100%", onclick: () => sheet.close() }, "Cancel")));
   }
 
+  // Import flow, category norm (Fax.Plus "Import from Excel" popup with a sample file,
+  // iFax "Import Multiple Contacts" CSV): the fax number is the only must, bad rows skip.
+  function parseContactsFile(text) {
+    const rows = []; let skipped = 0;
+    const norm = (raw) => {
+      const d = (raw || "").replace(/\D/g, "");
+      if (d.length === 10) return "+1" + d;
+      if (d.length === 11 && d[0] === "1") return "+" + d;
+      return null;
+    };
+    if (/BEGIN:VCARD/i.test(text)) {
+      text.split(/BEGIN:VCARD/i).slice(1).forEach(b => {
+        const name = (b.match(/^FN[^:]*:(.+)$/im) || [])[1];
+        const fax = [...b.matchAll(/^TEL[^:]*:(.+)$/gim)].map(m => norm(m[1])).find(Boolean);
+        if (fax) rows.push({ name: (name || "").trim() || fmtPhone(fax), e164: fax });
+        else skipped++;
+      });
+      return { rows, skipped };
+    }
+    const split = (l) => l.split(/[;,\t]/).map(c => c.replace(/^"|"$/g, "").trim());
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    lines.forEach((l, i) => {
+      const cells = split(l);
+      const fax = cells.map(norm).find(Boolean);
+      if (!fax) {
+        if (i !== 0) skipped++;   // a first line with no number is the header, not an error
+        return;
+      }
+      const name = (cells.find(x => x && !norm(x)) || "").trim();
+      rows.push({ name: name || fmtPhone(fax), e164: fax });
+    });
+    return { rows, skipped };
+  }
+
+  function openImportContacts() {
+    const SAMPLE = "name,fax number\nElena Reyes,+15555228243\nCity Records Office,(202) 555-0178\n";
+    const resultWrap = h("div", null);
+    let pending = null;
+    const fileInput = h("input", {
+      type: "file", accept: ".csv,.vcf,.txt,text/csv,text/vcard,text/plain", style: "display:none",
+      onchange: async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const { rows, skipped } = parseContactsFile(await f.text());
+        const seen = new Set();
+        const fresh = []; let dupes = 0;
+        rows.forEach(r => {
+          if (API.contactFor(r.e164) || seen.has(r.e164)) { dupes++; return; }
+          seen.add(r.e164); fresh.push(r);
+        });
+        pending = fresh;
+        resultWrap.innerHTML = "";
+        const bits = [`${fresh.length} ready to import`];
+        if (skipped) bits.push(`${skipped} skipped (no valid number)`);
+        if (dupes) bits.push(`${dupes} already saved`);
+        resultWrap.append(h("div", { class: "card card-pad mt14" },
+          h("div", { class: "card-title" }, f.name),
+          h("p", { class: "meta muted mono", style: "margin-top:6px" }, bits.join(" · ")),
+          ...fresh.slice(0, 3).map(r => h("div", { class: "row", style: "padding:10px 0 0" },
+            icon("contacts", 18, "faint"),
+            h("span", { class: "headline", style: "font-size:16px" }, r.name),
+            h("span", { class: "grow" }),
+            h("span", { class: "meta muted mono" }, fmtPhone(r.e164)))),
+          fresh.length > 3 ? h("p", { class: "caption faint", style: "margin-top:8px" }, `and ${fresh.length - 3} more`) : null,
+          h("button", {
+            class: "btn btn-primary btn-big mt14", style: "width:100%", disabled: !fresh.length || null,
+            onclick: () => {
+              const n = API.importContacts(pending);
+              sheet.close();
+              toast(n === 1 ? "1 contact imported." : `${n} contacts imported.`, "contacts");
+              App.rerender(true);
+            },
+          }, fresh.length ? `Import ${fresh.length === 1 ? "1 contact" : fresh.length + " contacts"}` : "Nothing to import")));
+      },
+    });
+    const sheet = openSheet(h("div", null,
+      h("div", { class: "sheet-head" },
+        h("span", { class: "title" }, "Import contacts"),
+        h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => sheet.close() }, icon("x", 20))),
+      h("p", { class: "subhead muted" },
+        "A CSV from Excel, Sheets or Numbers, or a vCard export. The fax number is the only must; rows without a valid US or Canada number are skipped."),
+      h("div", { class: "card mt14" },
+        h("button", {
+          class: "row", onclick: () => {
+            const a = h("a", { href: "data:text/csv;charset=utf-8," + encodeURIComponent(SAMPLE), download: "fax-contacts-sample.csv" });
+            document.body.append(a); a.click(); a.remove();
+          },
+        }, icon("doc", 22, "muted"), h("span", { class: "headline grow" }, "Download sample CSV"), icon("chev-r", 18, "chev"))),
+      fileInput,
+      h("button", { class: "btn btn-primary btn-big mt14", style: "width:100%", onclick: () => fileInput.click() },
+        icon("share", 20), "Choose a file"),
+      resultWrap));
+  }
+
   // Web twin of the iOS "+" New Contact form: name, company, any number of labeled lines.
-  function openAddContact() {
+  function openAddContact(prefillE164) {
     const LABELS = ["fax", "home fax", "work", "home", "mobile", "main", "other"];
-    const numbers = [{ digits: "", label: "fax" }];
+    // A string means "save this recipient" (from a sent fax); anything else is a blank form.
+    const pre = typeof prefillE164 === "string" ? prefillE164.replace(/^\+1/, "") : "";
+    const numbers = [{ digits: pre, label: "fax" }];
     const first = h("input", { placeholder: "First name" });
     const last = h("input", { placeholder: "Last name" });
     const company = h("input", { placeholder: "Company (optional)" });
@@ -1548,7 +1675,17 @@
               h("div", { class: "meta muted" }, c.numbers.length === 1 ? fmtPhone(c.numbers[0].e164) : `${fmtPhone(c.numbers[0].e164)} · ${c.numbers.length} numbers`)),
             h("span", { class: "chip" }, "Send", icon("chev-r", 15))))));
       });
-      if (!Object.keys(groups).length) listWrap.append(h("div", { class: "center-state" }, icon("contacts", 40, "faint"), h("h2", { style: "font-size:22px" }, "No matches")));
+      if (!Object.keys(groups).length) listWrap.append(
+        API.CONTACTS.length
+          ? h("div", { class: "center-state" }, icon("contacts", 40, "faint"), h("h2", { style: "font-size:22px" }, "No matches"))
+          : h("div", { class: "center-state" },
+            icon("contacts", 40, "faint"),
+            h("h2", { style: "font-size:22px" }, "No contacts yet"),
+            h("p", { class: "subhead muted", style: "max-width:400px;margin-top:8px" },
+              "Everyone you fax shows up as a recent when you compose, and any sent fax offers Save to contacts. Or add someone now."),
+            h("div", { class: "flex gap10", style: "margin-top:18px;justify-content:center" },
+              h("button", { class: "btn btn-primary", onclick: () => openAddContact() }, icon("plus", 18), "New contact"),
+              h("button", { class: "btn btn-secondary", onclick: openImportContacts }, icon("share", 18), "Import contacts"))));
     };
     const n = API.CONTACTS.length;
     const el = shell("contacts",
@@ -1556,8 +1693,9 @@
         h("h1", { class: "page-title" }, "Contacts"),
         h("div", { class: "flex gap10" },
           h("div", { class: "search" }, icon("search", 19), h("input", { placeholder: "Search contacts", oninput: (e) => { q = e.target.value; render(); } })),
-          h("button", { class: "icon-btn", "aria-label": "Add contact", onclick: openAddContact }, icon("plus", 22)))),
-      h("p", { class: "meta muted mono", style: "margin:2px 0 14px" }, n === 1 ? "1 saved recipient" : `${n} saved recipients`),
+          h("button", { class: "icon-btn", "aria-label": "Import contacts", onclick: openImportContacts }, icon("share", 22)),
+          h("button", { class: "icon-btn", "aria-label": "Add contact", onclick: () => openAddContact() }, icon("plus", 22)))),
+      n ? h("p", { class: "meta muted mono", style: "margin:2px 0 14px" }, n === 1 ? "1 saved recipient" : `${n} saved recipients`) : null,
       listWrap = h("div", null));
     render();
     return el;
@@ -1696,6 +1834,9 @@
                 icon("share", 22, "muted"), h("span", { class: "headline grow" }, "Download PDF"), icon("chev-r", 18, "chev")),
               r.direction === "outbound" && r.status !== "failed" ? h("button", { class: "row row-sep", onclick: editFax },
                 icon("retry", 22, "muted"), h("span", { class: "headline grow" }, "Send again"), icon("chev-r", 18, "chev")) : null,
+              // iFax-style save-on-send, offered on the receipt instead of forced at compose.
+              r.direction === "outbound" && !API.contactFor(r.peer) ? h("button", { class: "row row-sep", onclick: () => openAddContact(r.peer) },
+                icon("contacts", 22, "muted"), h("span", { class: "headline grow" }, "Save to contacts"), icon("chev-r", 18, "chev")) : null,
               h("button", {
                 class: "row row-sep", style: "color:var(--danger)", onclick: () => {
                   API.deleteRecord(r.id); toast("Fax deleted", "trash"); go(r.direction === "inbound" ? "#/inbox" : "#/sent");
@@ -1716,17 +1857,21 @@
   function Pricing() {
     const s = API.state();
     const grace = s.numberState === "grace" && s.graceUntil;
+    const appleBilled = s.plan && s.plan.source === "appstore";
     return page("pricing",
       h("div", { class: "container", style: "padding:60px 0 20px" },
         h("div", { class: "section-head" },
           h("div", { class: "eyebrow mono-eyebrow" }, "PRICING"),
-          h("h1", { class: "display-l", style: "margin-top:12px" }, s.plan ? `You're on the ${s.plan.id} plan.` : "Go unlimited."),
+          h("h1", { class: "display-l", style: "margin-top:12px" }, s.plan ? `You're on the ${planOf(s.plan.id).name} plan.` : "Go unlimited."),
           h("p", null, "One product, three billing speeds. Every option includes the full product.")),
         grace ? h("div", { class: "card card-pad", style: "max-width:560px;margin:0 auto 30px;border-color:var(--warning)" },
           h("div", { class: "eyebrow mono-eyebrow", style: "color:var(--warning)" }, "YOUR NUMBER IS STILL YOURS"),
           h("div", { class: "number-panel" }, h("div", { class: "big" }, fmtPhone(s.number.e164))),
           h("p", { class: "subhead muted", style: "margin-top:8px" }, `Resubscribe to keep it. Expires in ${graceLeft(s)}.`)) : null,
-        planPicker(s),
+        // A plan billed by Apple can't be changed or cancelled from the web (the
+        // category norm: Fax.Plus and iFax hide web plan controls for App Store
+        // subs), so the picker gives way to a management card.
+        appleBilled ? appStoreManagedCard(s) : planPicker(s),
         h("div", { class: "card card-pad", style: "max-width:560px;margin:34px auto 0" },
           h("div", { class: "card-title", style: "margin-bottom:10px" }, "Every plan includes"),
           ...FEATURES.map(f => h("div", { class: "checkline" }, h("span", { class: "ck" }, icon("check", 16)), f))),
@@ -1736,20 +1881,52 @@
         h("div", { class: "card faq-card", style: "max-width:560px;margin:26px auto 0" },
           faqItem("When am I billed?",
             "Today, then automatically at the start of each period until you cancel. This demo checkout never charges a real card."),
+          faqItem("I already subscribed in the iPhone app. Do I pay again?",
+            "No. One subscription covers every device. Tap Restore below and your App Store plan unlocks the web too. Apple keeps handling that plan's billing."),
           faqItem("What happens to my number if I cancel?",
             "It enters a short grace period and stays reserved for you. Resubscribe before the grace runs out and it is yours again."),
           faqItem("Can I switch billing speeds?",
-            "Anytime. Pick another plan here and it replaces your current one at the next checkout.")),
+            "Anytime for plans billed here: pick another plan and checkout replaces your current one. A plan billed through the App Store changes in your iPhone's subscription settings instead.")),
         h("p", { class: "caption faint", style: "text-align:center;margin-top:18px" },
           "Demo checkout, no real charge. Auto-renews until cancelled. Cancel anytime."),
         h("div", { class: "flex", style: "justify-content:space-between;max-width:560px;margin:22px auto 0" },
           h("a", { class: "subhead muted", href: IOS_LINKS.terms, target: "_blank", rel: "noopener" }, "Terms of Use"),
           h("button", {
             class: "subhead muted", style: "background:none;border:0;cursor:pointer;padding:0;font:inherit",
-            onclick: () => toast(s.plan ? "Your subscription is active." : "Nothing to restore on this demo account.", s.plan ? "seal" : "retry"),
+            onclick: restorePurchases,
           }, "Restore"),
           h("a", { class: "subhead muted", href: IOS_LINKS.privacy, target: "_blank", rel: "noopener" }, "Privacy Policy"))),
       footer());
+  }
+
+  // Web twin of iOS app.restorePurchases(): asks the server to re-check the
+  // account's entitlement.
+  let restoring = false;
+  async function restorePurchases() {
+    if (restoring) return;
+    restoring = true;
+    toast("Checking your subscription", "retry");
+    const r = await API.restore().catch(() => ({ found: false }));
+    restoring = false;
+    if (r.found && r.imported) toast("Restored your App Store subscription.", "seal");
+    else if (r.found) toast("Your subscription is active.", "seal");
+    else toast("No subscription found to restore.", "retry");
+    App.rerender(true);
+  }
+
+  // The read-only card shown instead of the plan picker while Apple bills the
+  // plan: Apple alone can change or cancel it, exactly like the real services.
+  function appStoreManagedCard(s) {
+    const p = planOf(s.plan.id);
+    return h("div", { class: "card card-pad", style: "max-width:560px;margin:0 auto" },
+      h("div", { class: "flex gap10" },
+        h("span", { class: "tag" }, "APP STORE"),
+        h("span", { class: "tag success" }, "ACTIVE")),
+      h("h2", { class: "display-m", style: "margin-top:14px" }, `Fax ${p.name} \u00b7 ${p.price} / ${p.per}`),
+      h("p", { class: "subhead muted", style: "margin-top:10px" },
+        "You subscribed in the iPhone app, so Apple handles the billing. Change or cancel the plan on your iPhone in Settings > Apple ID > Subscriptions; this page follows along on its own."),
+      h("p", { class: "caption faint", style: "margin-top:12px" },
+        "Every device on this account is covered: nothing to buy here."));
   }
 
   // iOS PlanPicker twin: the cards select (radio top-right, ink border like
@@ -1758,7 +1935,7 @@
   function planPicker(s) {
     let sel = "yearly";
     const cards = {};
-    let cta;
+    let cta, terms;
     const current = (id) => s.plan && s.plan.id === id;
     const paint = () => {
       API.PLANS.forEach(p => {
@@ -1766,8 +1943,15 @@
         cards[p.id].querySelector(".radio").classList.toggle("on", p.id === sel);
         cards[p.id].setAttribute("aria-pressed", p.id === sel);
       });
+      const p = planOf(sel);
       cta.disabled = current(sel);
-      cta.textContent = current(sel) ? "Current plan" : `Subscribe · ${API.PLANS.find(p => p.id === sel).cta}`;
+      // iOS subscribeCTA twin; a holder of a web plan switches instead of re-buying.
+      cta.textContent = current(sel) ? "Current plan"
+        : s.plan ? `Switch to ${p.name} \u00b7 ${p.cta}`
+        : `Subscribe \u00b7 ${p.cta}`;
+      terms.textContent = current(sel)
+        ? `Your plan renews on ${renewDate(s.plan.renewsAt)}. Manage it in Settings.`
+        : disclosure(p);
     };
     const grid = h("div", { class: "plan-grid", style: "max-width:980px;margin:0 auto" },
       ...API.PLANS.map(p => {
@@ -1780,7 +1964,7 @@
           h("div", { class: "card-title" }, p.name),
           h("div", { class: "price" }, p.price),
           h("div", { class: "per" }, `per ${p.per} · auto-renews until cancelled`),
-          p.best ? h("div", { class: "save-tag" }, "Save 43% vs monthly") : null,
+          p.save ? h("div", { class: "save-tag" }, p.save) : null,
           current(p.id) ? h("div", { class: "meta", style: "color:var(--success);font-weight:700;margin-top:6px" }, "Your current plan") : null);
         cards[p.id] = card;
         return card;
@@ -1790,8 +1974,10 @@
       style: "display:flex;justify-content:center;margin:28px auto 0;min-width:300px",
       onclick: () => startSubscribe(sel),
     });
+    // The point-of-purchase disclosure rides with the button, like the iOS paywall.
+    terms = h("p", { class: "caption faint", style: "text-align:center;margin-top:12px" });
     paint();
-    return h("div", null, grid, cta);
+    return h("div", null, grid, cta, terms);
   }
 
   function graceLeft(s) {
@@ -1804,8 +1990,99 @@
   function startSubscribe(planId) {
     const s = API.state();
     if (s.plan && s.plan.id === planId) { toast("You're already on this plan", "check"); return; }
+    if (s.plan && s.plan.source === "appstore") { toast("This plan is billed by Apple. Change it on your iPhone.", "phone"); return; }
     if (!s.number) numberPicker(planId);
     else checkout(planId, null);
+  }
+
+  // ---------------- card form (shared by checkout and the update-card sheet) ----------------
+  function cardBrandOf(digits) {
+    if (/^3[47]/.test(digits)) return "Amex";
+    if (/^4/.test(digits)) return "Visa";
+    if (/^5[1-5]/.test(digits) || /^2[2-7]/.test(digits)) return "Mastercard";
+    if (/^6/.test(digits)) return "Discover";
+    return null;
+  }
+
+  function luhnOk(digits) {
+    let sum = 0, dbl = false;
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let n = +digits[i];
+      if (dbl) { n *= 2; if (n > 9) n -= 9; }
+      sum += n; dbl = !dbl;
+    }
+    return digits.length > 0 && sum % 10 === 0;
+  }
+
+  // Validated card fields: live grouping and brand on the number (Luhn-checked),
+  // auto "MM / YY" expiry that must be current or later, 3-digit CVC (4 on Amex).
+  function cardForm(onChange) {
+    const state = { digits: "", brand: null };
+    const brandEl = h("span", { class: "brand" });
+    const numEl = h("input", {
+      inputmode: "numeric", autocomplete: "cc-number", placeholder: "Card number", "aria-label": "Card number",
+      oninput: () => {
+        const d = numEl.value.replace(/\D/g, "").slice(0, state.brand === "Amex" ? 15 : 16);
+        state.digits = d;
+        state.brand = cardBrandOf(d);
+        brandEl.textContent = state.brand || "";
+        numEl.value = state.brand === "Amex"
+          ? d.replace(/(\d{4})(\d{0,6})(\d{0,5}).*/, (_, a, b2, c) => [a, b2, c].filter(Boolean).join(" "))
+          : d.replace(/(\d{4})(?=\d)/g, "$1 ");
+        sync();
+      },
+    });
+    const expEl = h("input", {
+      inputmode: "numeric", autocomplete: "cc-exp", placeholder: "MM / YY", "aria-label": "Expiry date",
+      oninput: () => {
+        const d = expEl.value.replace(/\D/g, "").slice(0, 4);
+        expEl.value = d.length > 2 ? `${d.slice(0, 2)} / ${d.slice(2)}` : d;
+        sync();
+      },
+    });
+    const cvcEl = h("input", {
+      inputmode: "numeric", autocomplete: "cc-csc", placeholder: "CVC", "aria-label": "Security code",
+      oninput: () => { cvcEl.value = cvcEl.value.replace(/\D/g, "").slice(0, state.brand === "Amex" ? 4 : 3); sync(); },
+    });
+    const numField = h("div", { class: "field" }, icon("doc", 18, "faint"), numEl, brandEl);
+    const expField = h("div", { class: "field", style: "flex:1" }, expEl);
+    const cvcField = h("div", { class: "field", style: "flex:1" }, cvcEl);
+    const el = h("div", null, numField, h("div", { class: "flex gap10 mt10" }, expField, cvcField));
+
+    function expiryOk() {
+      const d = expEl.value.replace(/\D/g, "");
+      if (d.length !== 4) return false;
+      const mm = +d.slice(0, 2), yy = +d.slice(2);
+      if (mm < 1 || mm > 12) return false;
+      const t = new Date();
+      return yy * 100 + mm >= (t.getFullYear() % 100) * 100 + (t.getMonth() + 1);
+    }
+    function validity() {
+      const lenOk = state.digits.length === (state.brand === "Amex" ? 15 : 16);
+      return {
+        number: lenOk && luhnOk(state.digits),
+        expiry: expiryOk(),
+        cvc: cvcEl.value.length === (state.brand === "Amex" ? 4 : 3),
+      };
+    }
+    function sync() {
+      const v = validity();
+      // A field only turns red once it is filled out and still wrong.
+      numField.classList.toggle("invalid", !v.number && state.digits.length >= (state.brand === "Amex" ? 15 : 16));
+      expField.classList.toggle("invalid", !v.expiry && expEl.value.length === 7);
+      onChange && onChange(v.number && v.expiry && v.cvc);
+    }
+    function fill(number, exp, cvc) {
+      numEl.value = number; numEl.dispatchEvent(new Event("input"));
+      expEl.value = exp; expEl.dispatchEvent(new Event("input"));
+      cvcEl.value = cvc; cvcEl.dispatchEvent(new Event("input"));
+    }
+    return {
+      el, fill,
+      isValid: () => { const v = validity(); return v.number && v.expiry && v.cvc; },
+      values: () => ({ number: state.digits, brand: state.brand || "Card" }),
+      markDeclined: () => { numField.classList.add("invalid"); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); },
+    };
   }
 
   function numberPicker(planId) {
@@ -1835,8 +2112,16 @@
   }
 
   function checkout(planId, numberE164) {
+    const s = API.state();
     const plan = API.PLANS.find(p => p.id === planId);
-    let payBtn;
+    const switching = s.plan && s.plan.id !== planId ? planOf(s.plan.id) : null;
+    const renewsAt = Date.now() + plan.periodDays * 24 * 3600 * 1000;
+    let payBtn, busy = false;
+
+    const errEl = h("div", { class: "form-error hidden" }, icon("warn", 17), h("span", null));
+    const form = cardForm((ok) => { if (!busy) payBtn.disabled = !ok; });
+    const payLabel = `${switching ? "Switch & pay" : "Pay"} ${plan.price}`;
+
     const sheet = openSheet(h("div", null,
       h("div", { class: "sheet-head" },
         h("span", { class: "title" }, "Checkout"),
@@ -1845,27 +2130,61 @@
         h("div", { class: "flex", style: "justify-content:space-between" },
           h("span", { class: "headline" }, `Fax ${plan.name}`),
           h("span", { class: "headline mono" }, plan.price)),
+        switching ? h("div", { class: "flex mt10", style: "justify-content:space-between" },
+          h("span", { class: "subhead muted" }, "Replaces"),
+          h("span", { class: "subhead" }, `Fax ${switching.name}`)) : null,
         numberE164 ? h("div", { class: "flex mt10", style: "justify-content:space-between" },
           h("span", { class: "subhead muted" }, "Your new number"),
           h("span", { class: "subhead mono" }, fmtPhone(numberE164))) : null,
-        h("div", { class: "caption faint mt10" }, `Auto-renews every ${plan.per} until cancelled. Cancel anytime.`)),
-      h("div", { class: "mt20" },
-        h("div", { class: "field" }, icon("doc", 18, "faint"), h("input", { placeholder: "Card number", value: "4242 4242 4242 4242" })),
-        h("div", { class: "flex gap10 mt10" },
-          h("div", { class: "field", style: "flex:1" }, h("input", { placeholder: "MM / YY", value: "12 / 29" })),
-          h("div", { class: "field", style: "flex:1" }, h("input", { placeholder: "CVC", value: "424" })))),
-      payBtn = h("button", { class: "btn btn-primary btn-big", style: "width:100%;margin-top:20px", onclick: pay }, `Pay ${plan.price}`),
-      h("p", { class: "caption faint", style: "text-align:center;margin-top:12px" }, "Demo checkout. No card is charged.")));
+        h("div", { class: "flex mt10", style: "justify-content:space-between" },
+          h("span", { class: "subhead muted" }, "Due today"),
+          h("span", { class: "subhead mono" }, plan.price)),
+        // The 3.1.2-style disclosure, stated at the point of purchase like iOS.
+        h("div", { class: "caption faint mt10" }, `Renews ${renewDate(renewsAt)}, then every ${plan.per} until cancelled. Cancel anytime.`)),
+      h("div", { class: "mt20" }, form.el),
+      errEl,
+      payBtn = h("button", { class: "btn btn-primary btn-big", style: "width:100%;margin-top:20px", disabled: true, onclick: pay }, payLabel),
+      h("div", { class: "flex gap10 mt14", style: "justify-content:center" },
+        h("span", { class: "caption faint flex gap6" }, icon("seal", 15, "faint"), "Encrypted checkout")),
+      h("p", { class: "caption faint", style: "text-align:center;margin-top:8px" },
+        "Demo checkout, no card charged. 4242\u2026 pays, 4000 0000 0000 0002 declines.")));
+
+    // Prefilled with the passing test card so the demo flows in one tap; swap in
+    // the decline number above to see the failure path.
+    form.fill("4242 4242 4242 4242", "12 / 29", "424");
+
+    function fail(msg) {
+      errEl.classList.remove("hidden");
+      errEl.lastChild.textContent = msg;
+      form.markDeclined();
+      busy = false;
+      payBtn.disabled = false;
+      payBtn.textContent = payLabel;
+    }
 
     async function pay() {
+      if (busy || !form.isValid()) return;
+      busy = true;
+      errEl.classList.add("hidden");
       payBtn.disabled = true;
-      payBtn.textContent = "Processing";
-      await API.purchase(planId);
+      payBtn.innerHTML = "";
+      payBtn.append(h("span", { class: "spin", style: "color:currentColor" }, icon("spinner", 18)), "Processing\u2026");
+      try {
+        await API.purchase(planId, form.values());
+      } catch (e) {
+        fail(e.message || "Payment failed. Try again.");
+        return;
+      }
+      // A short confirmation beat on the button itself before the sheet leaves.
+      payBtn.classList.add("paid-ok");
+      payBtn.innerHTML = "";
+      payBtn.append(icon("check-bold", 18), switching ? "Plan switched" : "Subscribed");
+      await new Promise(r => setTimeout(r, 700));
       sheet.close();
       if (numberE164) {
         provisioning(numberE164);
       } else {
-        toast("Your subscription is active.", "seal");
+        toast(switching ? `You're on Fax ${plan.name} now.` : "Your subscription is active.", "seal");
         App.rerender();
       }
     }
@@ -1884,8 +2203,17 @@
       if (type === "account" && API.state().numberState === "active") {
         unsub();
         sheet.close();
-        toast("Your number is live.", "seal");
-        go("#/inbox");
+        // iOS parity (ComposeView): the paywall is a cover over compose, so paying lands
+        // back on the draft. A waiting draft resumes at review, send now unlocked.
+        const d = App.memory.wizard;
+        if (d && !d.sent && (d.pages.length || d.to)) {
+          d.step = 3;
+          toast("Your number is live. Your draft is ready to send.", "seal");
+          go("#/send");
+        } else {
+          toast("Your number is live.", "seal");
+          go("#/inbox");
+        }
         App.rerender();
       }
     });
@@ -1927,40 +2255,15 @@
             },
               ...["system", "light", "dark"].map(v => h("option", { value: v, selected: pref("appearance") === v || null }, v[0].toUpperCase() + v.slice(1)))))),
         h("div", { class: "eyebrow mono-eyebrow", style: "margin:30px 0 10px" }, "PLAN"),
-        h("div", { class: "card" },
-          h("div", { class: "row" },
-            icon("zap", 22, "muted"),
-            h("span", { class: "grow" },
-              h("div", { class: "headline" }, s.plan ? `Fax ${s.plan.id}` : "No subscription"),
-              h("div", { class: "meta muted" }, s.plan ? "Active · renews automatically" : "Subscribe to activate your number")),
-            h("a", { class: "chip", href: "#/pricing", style: "text-decoration:none" }, s.plan ? "Manage" : "See plans")),
-          s.plan ? h("button", {
-            class: "row row-sep", style: "color:var(--danger)", onclick: async () => {
-              await API.cancelPlan(); toast("Subscription cancelled. Your number enters a grace period.", "clock"); App.rerender(true);
-            },
-          },
-            icon("x", 22), h("span", { class: "headline grow", style: "text-align:left" }, "Cancel subscription (demo)")) : null),
+        planCard(s),
         h("div", { class: "eyebrow mono-eyebrow", style: "margin:30px 0 10px" }, "DEVICES"),
         h("div", { class: "card" },
           h("div", { class: "row" },
-            icon("tap", 22, "muted"),
+            icon("monitor", 22, "muted"),
             h("span", { class: "grow" },
               h("div", { class: "headline" }, "This browser"),
               h("div", { class: "meta muted mono" }, `WEB · ${deviceShort()}`)),
-            h("span", { class: "chip" }, "This device")),
-          pref("linkedIphone") ? h("div", { class: "row row-sep" },
-            icon("phone", 22, "muted"),
-            h("span", { class: "grow" },
-              h("div", { class: "headline" }, "iPhone"),
-              h("div", { class: "meta muted" }, "Linked · faxes sync to your phone")),
-            h("button", {
-              class: "chip", style: "cursor:pointer",
-              onclick: () => { API.setPref("linkedIphone", null); toast("iPhone unlinked.", "x"); App.rerender(true); },
-            }, "Unlink")) : null,
-          !pref("linkedIphone") ? h("button", { class: "row row-sep", onclick: linkDeviceSheet },
-            icon("plus", 22, "muted"),
-            h("span", { class: "headline grow", style: "text-align:left" }, "Link your iPhone"),
-            icon("chev-r", 18, "chev")) : null),
+            h("span", { class: "chip" }, "This device"))),
         h("div", { class: "eyebrow mono-eyebrow", style: "margin:30px 0 10px" }, "GENERAL"),
         h("div", { class: "card" },
           h("button", { class: "row", onclick: shareApp },
@@ -1969,54 +2272,141 @@
             icon("star", 22, "muted"), h("span", { class: "headline grow", style: "text-align:left" }, "Rate Us"))),
         h("div", { class: "eyebrow mono-eyebrow", style: "margin:30px 0 10px" }, "ACCOUNT"),
         h("div", { class: "card" },
-          !s.plan ? h("button", { class: "row", onclick: () => toast("Nothing to restore on this demo account.", "retry") },
+          !s.plan ? h("button", { class: "row", onclick: restorePurchases },
             icon("retry", 22, "muted"), h("span", { class: "headline grow", style: "text-align:left" }, "Restore Purchases")) : null,
-          ...[["Help & Support", "book", IOS_LINKS.help], ["Terms of Service", "doc", IOS_LINKS.terms], ["Privacy Policy", "hand", IOS_LINKS.privacy]]
-            .map(([n, ic2, href], i) => h("a", { class: `row ${i || !s.plan ? "row-sep" : ""}`, href, target: "_blank", rel: "noopener", style: "text-decoration:none" },
+          ...[["Help & Support", "help", IOS_LINKS.help], ["Terms of Service", "doc", IOS_LINKS.terms], ["Privacy Policy", "shield", IOS_LINKS.privacy]]
+            .map(([n, ic2, href], i) => h("a", { class: `row ${i || !s.plan ? "row-sep" : ""}`, href, style: "text-decoration:none" },
               icon(ic2, 22, "muted"), h("span", { class: "headline grow" }, n), icon("chev-r", 18, "chev"))),
           h("button", { class: "row row-sep", style: "color:var(--danger)", onclick: confirmDeleteAccount },
             icon("trash", 22), h("span", { class: "headline grow", style: "text-align:left" }, "Delete Account"))),
         h("div", { class: "eyebrow mono-eyebrow", style: "margin:30px 0 10px" }, "DEMO CONTROLS"),
         h("div", { class: "card" },
           h("button", { class: "row", onclick: () => { API.reset(); } },
-            icon("retry", 22, "muted"), h("span", { class: "headline grow", style: "text-align:left" }, "Reset demo data"))),
+            icon("retry", 22, "muted"), h("span", { class: "headline grow", style: "text-align:left" }, "Reset demo data")),
+          // The iPhone's side of the sync, playable: an App Store purchase landing
+          // on the account (iOS -> web), and Apple cancelling it (webhook -> web).
+          !s.phonePlan && !s.plan ? h("button", {
+            class: "row row-sep", onclick: () => {
+              API.simulatePhonePurchase("yearly");
+              toast("iPhone bought Fax Yearly via the App Store. Tap Restore Purchases to bring the plan here.", "phone");
+              App.rerender(true);
+            },
+          },
+            icon("iphone", 22, "muted"), h("span", { class: "headline grow", style: "text-align:left" }, "Simulate an App Store purchase on the iPhone")) : null,
+          s.plan && s.plan.source === "appstore" ? h("button", {
+            class: "row row-sep", onclick: () => {
+              API.simulatePhoneCancel();
+              toast("App Store subscription cancelled. This page caught the change instantly.", "clock");
+              App.rerender(true);
+            },
+          },
+            icon("x", 22, "muted"), h("span", { class: "headline grow", style: "text-align:left" }, "Simulate cancelling in the App Store")) : null),
         h("div", { class: "mono caption faint", style: "text-align:center;margin-top:26px;line-height:1.7" },
           h("div", null, "v2.1.0 (web)"),
           h("div", null, `DEVICE ${deviceShort()}`))));
   }
 
-  // Device-web sync, presented the way the category does it: one account across
-  // devices, joined by a short one-time code (the industry pattern; nobody QR-pairs).
-  // The demo simulates the handshake; the iOS side's "Link a device" screen is a
-  // planned counterpart, not shipped yet.
-  function linkDeviceSheet() {
-    const code = String(Math.floor(100000 + Math.random() * 900000)).replace(/(\d{3})(\d{3})/, "$1 $2");
+  // The Settings PLAN card: name, billing source badge, renewal line, Manage.
+  function planCard(s) {
+    const p = s.plan ? planOf(s.plan.id) : null;
+    const apple = s.plan && s.plan.source === "appstore";
+    return h("div", { class: "card" },
+      h("div", { class: "row" },
+        icon("zap", 22, "muted"),
+        h("span", { class: "grow" },
+          h("div", { class: "flex gap10" },
+            h("span", { class: "headline" }, p ? `Fax ${p.name}` : "No subscription"),
+            s.plan ? h("span", { class: `tag ${apple ? "" : "success"}` }, apple ? "APP STORE" : "WEB") : null),
+          h("div", { class: "meta muted" }, s.plan
+            ? (apple ? "Billed through the App Store on your iPhone" : `${p.cta} · renews ${renewDate(s.plan.renewsAt)}`)
+            : "Subscribe to activate your number")),
+        s.plan
+          ? h("button", { class: "chip", style: "cursor:pointer", onclick: manageSubscription }, "Manage")
+          : h("a", { class: "chip", href: "#/pricing", style: "text-decoration:none" }, "See plans")));
+  }
+
+  // Manage mirrors the category's split billing: a web plan is handled right
+  // here (plan change, card, cancel); an Apple plan is read-only on the web.
+  function manageSubscription() {
+    const s = API.state();
+    if (!s.plan) return;
+    const p = planOf(s.plan.id);
+    const apple = s.plan.source === "appstore";
+    const row = (ic, head, sub, right, onclick, sep) => h(onclick ? "button" : "div",
+      { class: `row ${sep ? "row-sep" : ""}`, onclick },
+      icon(ic, 22, "muted"),
+      h("span", { class: "grow" },
+        h("div", { class: "headline", style: onclick ? "text-align:left" : "" }, head),
+        sub ? h("div", { class: "meta muted", style: onclick ? "text-align:left" : "" }, sub) : null),
+      right || (onclick ? icon("chev-r", 18, "chev") : null));
     const sheet = openSheet(h("div", null,
       h("div", { class: "sheet-head" },
-        h("span", { class: "title" }, "Link your iPhone"),
+        h("span", { class: "title" }, "Your subscription"),
         h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => sheet.close() }, icon("x", 20))),
-      h("p", { class: "subhead muted" }, "Your number, inbox and sent faxes stay in sync across devices."),
-      h("div", { class: "link-code" }, code),
-      h("p", { class: "caption faint", style: "text-align:center;margin-top:8px" }, "Code expires in 10 minutes."),
-      h("div", { class: "card mt14", style: "background:var(--surface2)" },
-        ...[["1", "Get the Fax app", "Download it free from the App Store."],
-          ["2", "Open Settings in the app", "Scroll to Devices."],
-          ["3", "Tap Link a device", "Enter the code above and you're synced."],
-        ].map(([n, t, sub], i) => h("div", { class: `row ${i ? "row-sep" : ""}` },
-          h("span", { class: "step on", style: "flex:none" }, h("span", { class: "n" }, n)),
-          h("span", { class: "grow", style: "margin-left:6px" },
-            h("div", { class: "headline" }, t),
-            h("div", { class: "meta muted" }, sub))))),
-      h("button", {
-        class: "btn btn-primary btn-big", style: "width:100%;margin-top:18px",
+      h("div", { class: "card" },
+        row("zap", `Fax ${p.name}`, apple
+          ? "Billed through the App Store"
+          : `${p.cta} · renews ${renewDate(s.plan.renewsAt)}`,
+        h("span", { class: "tag success" }, "ACTIVE"))),
+      apple
+        ? h("div", null,
+          h("p", { class: "subhead muted mt14" },
+            "Apple handles this plan's billing. Change or cancel it on your iPhone in Settings > Apple ID > Subscriptions. Whatever you decide there shows up here on its own."),
+          h("p", { class: "caption faint", style: "margin-top:10px" },
+            "Cancelling with Apple starts the same grace period for your fax number."))
+        : h("div", { class: "card mt14" },
+          row("doc", "Payment method",
+            s.plan.card ? `${s.plan.card.brand} ···· ${s.plan.card.last4}` : "Card on file",
+            null, () => { sheet.close(); updateCardSheet(); }, false),
+          row("retry", "Change plan", "Pick another billing speed", null, () => { sheet.close(); go("#/pricing"); }, true),
+          h("button", { class: "row row-sep", style: "color:var(--danger)", onclick: () => { sheet.close(); confirmCancelPlan(); } },
+            icon("x", 22), h("span", { class: "headline grow", style: "text-align:left" }, "Cancel subscription"))),
+      h("button", { class: "btn btn-secondary btn-big mt20", style: "width:100%", onclick: () => sheet.close() }, "Done")));
+  }
+
+  function updateCardSheet() {
+    let saveBtn;
+    const form = cardForm((ok) => { saveBtn.disabled = !ok; });
+    const sheet = openSheet(h("div", null,
+      h("div", { class: "sheet-head" },
+        h("span", { class: "title" }, "Payment method"),
+        h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => sheet.close() }, icon("x", 20))),
+      h("p", { class: "subhead muted" }, "Future renewals bill this card."),
+      h("div", { class: "mt14" }, form.el),
+      saveBtn = h("button", {
+        class: "btn btn-primary btn-big", style: "width:100%;margin-top:20px", disabled: true,
         onclick: () => {
-          API.setPref("linkedIphone", Date.now());
+          const v = form.values();
+          API.setCard({ brand: v.brand, last4: v.number.slice(-4) });
           sheet.close();
-          toast("iPhone linked. Faxes now sync to your phone.", "seal");
+          toast(`${v.brand} ···· ${v.number.slice(-4)} saved.`, "check");
           App.rerender(true);
         },
-      }, "I've entered the code"),
-      h("p", { class: "caption faint", style: "text-align:center;margin-top:12px" }, "Demo build: the link handshake is simulated.")));
+      }, "Save card"),
+      h("p", { class: "caption faint", style: "text-align:center;margin-top:12px" }, "Demo checkout. No card is charged.")));
+  }
+
+  function confirmCancelPlan() {
+    const s = API.state();
+    const sheet = openSheet(h("div", null,
+      h("div", { class: "sheet-head" },
+        h("span", { class: "title" }, "Cancel your subscription?"),
+        h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => sheet.close() }, icon("x", 20))),
+      h("p", { class: "subhead muted" },
+        s.number
+          ? `Sending and receiving stop right away. ${fmtPhone(s.number.e164)} stays reserved for a short grace period. Resubscribe before it runs out and the number is yours again.`
+          : "Sending and receiving stop right away. You can resubscribe anytime."),
+      h("div", { class: "flex gap10 mt20", style: "justify-content:flex-end" },
+        h("button", { class: "btn btn-ghost", onclick: () => sheet.close() }, "Keep my plan"),
+        h("button", {
+          class: "btn btn-primary", style: "background:var(--danger);border-color:var(--danger)",
+          onclick: async () => {
+            await API.cancelPlan();
+            sheet.close();
+            toast("Subscription cancelled. Your number enters a grace period.", "clock");
+            App.rerender(true);
+          },
+        }, "Cancel subscription"))));
   }
 
   // Web twin of the iOS settings footer id: an 8-char id that is stable per browser.
